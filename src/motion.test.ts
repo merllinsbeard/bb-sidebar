@@ -5,14 +5,16 @@ import { describe, expect, it } from "vitest";
 /**
  * No endless animation on anything that stays on screen.
  *
- * In Chromium any running animation redraws the window at the display's
- * refresh rate, whatever its size. While a thread worked, the sidebar's
- * spinning and shining glyphs kept bb's renderer, GPU process and WindowServer
- * near a full core on a 120 Hz Mac; slower or stepped motion still cost a
- * third of that (see StatusGlyph and get-bb/bb#7233). So a looping utility or
+ * In Chromium a running animation redraws the window each time its value
+ * changes, a smooth one at the display's refresh rate, whatever its size.
+ * While a thread worked, the sidebar's spinning and shining glyphs kept bb's
+ * renderer, GPU process and WindowServer near a full core on a 120 Hz Mac;
+ * slower or stepped motion still cost a third of that (see StatusGlyph and get-bb/bb#7233). So a looping utility or
  * an `infinite` keyframe may only sit on a spinner for an operation that ends
- * in seconds, on a hover, or on a pulse that holds still most of the time and
- * is measured, and each one is listed below with its reason.
+ * in seconds, on a hover, or on a working style that steps a few times a
+ * second, and each one is listed below with its reason. A working style must
+ * step: on a 120 Hz Mac a smooth square trace kept bb's GPU process at 25-38%
+ * of a core, the stepped arc at 4-10%.
  * Anything new fails here until it is either made finite or listed.
  */
 
@@ -51,18 +53,42 @@ const ALLOWED: Record<string, { count: number; reason: string }> = {
     reason:
       "the working glyph's T3-style pulse: long holds and stepped ramps, synced, measured at 2-4 points of a core",
   },
-  // One per style: square trace, arc, comet, stepped arc, satellite, ring of
-  // dots, halo, double arc's counter arc, aurora, matrix, snake, thinking
-  // matrix, typing dots.
+  // One per style, two for the double arc: square trace, arc, comet, stepped
+  // arc, satellite, ring of dots, halo, double arc (both arcs), aurora,
+  // matrix, snake, thinking matrix, typing dots.
   "src/working-motion.css": {
-    count: 13,
-    reason:
-      "owner-chosen working style, setting `workingMotion`; smooth ones redraw continuously, see setting description",
+    count: 14,
+    reason: "owner-chosen working style, setting `workingMotion`; each moves in steps, checked below",
   },
 };
 
 function withoutComments(source: string): string {
   return source.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/^\s*\/\/.*$/gm, "");
+}
+
+/** The working styles, which run for as long as a thread works. */
+const WORKING_CSS = ["src/working-pulse.css", "src/working-motion.css"];
+
+/** Each `@keyframes` body in the file, by name. */
+function keyframesByName(css: string): Map<string, string> {
+  return new Map([...css.matchAll(/@keyframes ([\w-]+) \{([\s\S]*?)\n\}/g)].map(([, name, body]) => [name, body]));
+}
+
+/**
+ * Whether a keyframes body steps between every pair of its frames: the
+ * frame each interval starts from names a `steps()` timing. Without a 0%
+ * frame the first interval takes the element's timing, which the shorthand
+ * that named these keyframes did not step.
+ */
+function everyIntervalStepped(body: string): boolean {
+  const frames = [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, declarations]) =>
+    selectors.split(",").map((selector) => ({
+      offset: { from: 0, to: 100 }[selector.trim()] ?? Number.parseFloat(selector),
+      stepped: /animation-timing-function:\s*steps\(/.test(declarations),
+    })),
+  );
+  const starts = frames.filter(({ offset }) => offset < 100);
+  return starts.some(({ offset }) => offset === 0) && starts.every(({ stepped }) => stepped);
 }
 
 describe("motion", () => {
@@ -76,7 +102,23 @@ describe("motion", () => {
     expect(found).toEqual(expected);
   });
 
-  it.each(["src/working-pulse.css", "src/working-motion.css"])("holds %s still under reduced motion", (file) => {
+  it.each(WORKING_CSS)("steps every endless animation in %s", (file) => {
+    const css = withoutComments(readFileSync(join(ROOT, file), "utf8"));
+    const frames = keyframesByName(css);
+    const endless = [...css.matchAll(/\banimation:([^;]*\binfinite\b[^;]*);/g)].map(([, shorthand]) =>
+      shorthand.trim(),
+    );
+    expect(endless).not.toEqual([]);
+    const smooth = endless.filter((shorthand) => {
+      if (/\bsteps\(/.test(shorthand)) return false;
+      const body = frames.get(shorthand.match(/bb-sidebar-working-[\w-]+/)?.[0] ?? "");
+      return body === undefined || !everyIntervalStepped(body);
+    });
+    expect(smooth).toEqual([]);
+    expect(css.match(/animation-timing-function:(?!\s*steps\()[^;]*/g) ?? []).toEqual([]);
+  });
+
+  it.each(WORKING_CSS)("holds %s still under reduced motion", (file) => {
     const css = withoutComments(readFileSync(join(ROOT, file), "utf8"));
     const motionBlock = css.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
     expect(motionBlock).toMatch(/\banimation:/);

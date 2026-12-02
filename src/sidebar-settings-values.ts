@@ -38,30 +38,26 @@ export type WorkingMotion = (typeof WORKING_MOTIONS)[number];
  * How a working row moves. "icon" styles draw around the row's provider icon
  * and drop the plain working glyph on the right (a row without a ring, such
  * as a slim row, keeps it, held still); "status" styles replace the working
- * glyph on the right; "pulse" is the boxed pulse on the right alone. Smooth styles
- * redraw the window on every frame while a thread works; the others change a
- * few times a second.
+ * glyph on the right; "pulse" is the boxed pulse on the right alone. Every
+ * style steps a few times a second (working-motion.css).
  */
 export type WorkingMotionPlacement = "icon" | "status" | "pulse";
 
-export const WORKING_MOTION_STYLES: Record<
-  WorkingMotion,
-  { label: string; placement: WorkingMotionPlacement; smooth: boolean }
-> = {
-  "square-trace": { label: "Square trace", placement: "icon", smooth: true },
-  pulse: { label: "Pulse", placement: "pulse", smooth: false },
-  arc: { label: "Arc", placement: "icon", smooth: true },
-  comet: { label: "Comet", placement: "icon", smooth: true },
-  "arc-stepped": { label: "Stepped arc", placement: "icon", smooth: false },
-  satellite: { label: "Satellite", placement: "icon", smooth: false },
-  "dots-ring": { label: "Ring of dots", placement: "icon", smooth: false },
-  halo: { label: "Breathing halo", placement: "icon", smooth: false },
-  "double-arc": { label: "Double arc", placement: "icon", smooth: true },
-  aurora: { label: "Aurora ring", placement: "icon", smooth: true },
-  matrix: { label: "Matrix", placement: "status", smooth: false },
-  snake: { label: "Snake", placement: "status", smooth: false },
-  "matrix-random": { label: "Thinking matrix", placement: "status", smooth: false },
-  dots: { label: "Typing dots", placement: "status", smooth: false },
+export const WORKING_MOTION_STYLES: Record<WorkingMotion, { label: string; placement: WorkingMotionPlacement }> = {
+  "square-trace": { label: "Square trace", placement: "icon" },
+  pulse: { label: "Pulse", placement: "pulse" },
+  arc: { label: "Arc", placement: "icon" },
+  comet: { label: "Comet", placement: "icon" },
+  "arc-stepped": { label: "Stepped arc", placement: "icon" },
+  satellite: { label: "Satellite", placement: "icon" },
+  "dots-ring": { label: "Ring of dots", placement: "icon" },
+  halo: { label: "Breathing halo", placement: "icon" },
+  "double-arc": { label: "Double arc", placement: "icon" },
+  aurora: { label: "Aurora ring", placement: "icon" },
+  matrix: { label: "Matrix", placement: "status" },
+  snake: { label: "Snake", placement: "status" },
+  "matrix-random": { label: "Thinking matrix", placement: "status" },
+  dots: { label: "Typing dots", placement: "status" },
 };
 
 export interface ChildThreadSort {

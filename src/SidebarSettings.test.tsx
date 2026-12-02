@@ -353,7 +353,7 @@ it("offers the working animations grouped by where they move and saves a choice"
     ["Instead of the status glyph", ["matrix", "snake", "matrix-random", "dots"]],
   ]);
   expect(picker.querySelector(":scope > option")?.textContent).toBe("Pulse");
-  expect(picker.querySelector('option[value="square-trace"]')?.textContent).toBe("Square trace (smooth)");
+  expect(picker.querySelector('option[value="square-trace"]')?.textContent).toBe("Square trace");
   fireEvent.change(picker, { target: { value: "matrix" } });
   await waitFor(() => expect(writes).toEqual([{ workingMotion: "matrix" }]));
 });

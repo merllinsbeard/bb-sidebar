@@ -22,11 +22,6 @@ const THREAD_DISPLAY_LABELS: Record<ThreadDisplay, string> = {
   "compact-all": "Compact all threads",
 };
 
-function workingMotionLabel(motion: WorkingMotion): string {
-  const { label, smooth } = WORKING_MOTION_STYLES[motion];
-  return smooth ? `${label} (smooth)` : label;
-}
-
 const motionsAt = (placement: WorkingMotionPlacement) =>
   WORKING_MOTIONS.filter((motion) => WORKING_MOTION_STYLES[motion].placement === placement);
 
@@ -37,7 +32,7 @@ const WORKING_MOTION_GROUPS = [
 ] as const;
 
 function WorkingMotionOption({ motion }: { motion: WorkingMotion }) {
-  return <option value={motion}>{workingMotionLabel(motion)}</option>;
+  return <option value={motion}>{WORKING_MOTION_STYLES[motion].label}</option>;
 }
 
 export function SidebarLayoutSettings({
@@ -86,7 +81,7 @@ export function SidebarLayoutSettings({
       </SettingRow>
       <SettingRow
         title="Working animation"
-        description="How a working thread's row moves. Around the icon: a ring circles the thread's agent icon while anything runs and takes the place of the working glyph on the right; glyphs that name the work, such as a running command, stay. Instead of the status glyph: the working glyph on the right animates while a turn runs. Pulse, the previous look, is the lightest. Smooth styles redraw the window continuously while a thread works, which keeps the GPU busy; stepped styles change a few times a second. Reduced motion holds every style still."
+        description="How a working thread's row moves. Around the icon: a ring circles the thread's agent icon while anything runs and takes the place of the working glyph on the right; glyphs that name the work, such as a running command, stay. Instead of the status glyph: the working glyph on the right animates while a turn runs. Pulse, the previous look, is the lightest. Reduced motion holds every style still."
         control={
           <SettingsSelect
             aria-label="Working animation"
