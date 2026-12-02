@@ -5,14 +5,15 @@
  * Everything takes the status tone from currentColor, sits outside layout and
  * never takes a click.
  *
- * Cost: in Chromium any running animation redraws the window. The smooth
- * styles (square trace, arc, comet, double arc, aurora) redraw it on every
- * frame while a thread works; the stepped ones change a few times a second,
- * and the pulse (working-pulse.css) holds still most of the time. Settings
- * says so next to the choice. Every working animation is pinned to one
- * timeline (syncWorkingMotion), so several working rows change in the same
- * frames. Under reduced motion each holds still on a frame that still reads
- * as working.
+ * Cost: in Chromium a running animation draws a frame each time its value
+ * changes, and a smooth one changes on every display refresh. On a 120 Hz Mac
+ * a smooth square trace kept bb's GPU process at 25-38% of a core while a
+ * thread worked, the stepped arc 4-10%. So every style here
+ * steps, about 6-10 changes a second (motion.test.ts fails on one that does
+ * not), and the pulse (working-pulse.css) holds still most of the time. Every
+ * working animation is pinned to one timeline (syncWorkingMotion), so several
+ * working rows change in the same frames. Under reduced motion each holds
+ * still on a frame that still reads as working.
  */
 
 .bb-sidebar-wm {
@@ -207,15 +208,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .bb-sidebar-wm-trace::before {
-    animation: bb-sidebar-working-spin 1.8s linear infinite;
+    animation: bb-sidebar-working-spin 1.8s steps(16) infinite;
   }
 
   .bb-sidebar-wm-arc {
-    animation: bb-sidebar-working-spin 1.6s linear infinite;
+    animation: bb-sidebar-working-spin 1.6s steps(12) infinite;
   }
 
   .bb-sidebar-wm-comet {
-    animation: bb-sidebar-working-spin 1.3s linear infinite;
+    animation: bb-sidebar-working-spin 1.3s steps(12) infinite;
   }
 
   .bb-sidebar-wm-arc-stepped {
@@ -240,16 +241,17 @@
     animation: bb-sidebar-working-breathe 2s infinite;
   }
 
+  /* Both arcs of the double arc step every 150ms, so they move together. */
   [data-working-motion="double-arc"] > .bb-sidebar-wm-arc {
-    animation-duration: 1.4s;
+    animation: bb-sidebar-working-spin 1.5s steps(10) infinite;
   }
 
   .bb-sidebar-wm-counter-arc {
-    animation: bb-sidebar-working-spin-back 2.2s linear infinite;
+    animation: bb-sidebar-working-spin-back 2.25s steps(15) infinite;
   }
 
   .bb-sidebar-wm-aurora {
-    animation: bb-sidebar-working-spin 2.4s linear infinite;
+    animation: bb-sidebar-working-spin 2.4s steps(16) infinite;
   }
 
   .bb-sidebar-wm-matrix > span:not([data-still]) {
