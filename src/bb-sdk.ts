@@ -32,6 +32,9 @@ export {
   experimental_useSidebarThreads as useSidebarThreads,
   experimental_useProviders as useProviders,
   experimental_useSidebarThreadSplit as useSidebarThreadSplit,
+  experimental_useSidebarNavigation as useSidebarNavigation,
+  experimental_useSidebarNavigationSplit as useSidebarNavigationSplit,
+  experimental_SidebarNavigationIcon as SidebarNavigationIcon,
   experimental_ThreadStatusGlyph as ThreadStatusGlyph,
   experimental_ShortcutHint as ShortcutHint,
   // bb 0.49.0, the minimum host (engines.bb), ships it, so it has no fallback.
