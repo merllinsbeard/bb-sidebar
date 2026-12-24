@@ -17,7 +17,7 @@
 ### Fixed
 
 - **The working animation no longer keeps your Mac busy.** The square trace around the provider icon, and the arc, comet, double arc and aurora styles, turned smoothly, so bb's window drew a new frame on every display refresh for as long as a thread worked. On a 120 Hz MacBook Pro that kept bb's GPU process at 25-38% of a core, where the stepped arc cost 4-10% and the pulse 3-4%. These styles now move in steps too, 6 to 9 times a second: the square trace keeps its shape and its 1.8-second lap in 16 steps, and the double arc's two arcs step together. In headless Chromium with three working threads they drew 54-55 frames a second before and 8-10 now, as many as the styles that already stepped. The style list no longer marks any style "(smooth)", and a style that moves smoothly can no longer be added.
-- **Automatic section classification uses Codex Luna.** When project rules and history cannot decide, the sidebar asks `gpt-6-luna` to choose a section from its name and examples. A manual selection made while Luna is working wins. Failed automatic attempts wait five minutes before retrying on a later turn.
+- **Automatic section classification uses Codex Luna.** When project rules and history cannot decide, the sidebar asks `gpt-6-luna` to choose a section from its name and examples. The default Personal workspace carries no topic signal, so the classifier omits its name. A manual selection made while Luna is working wins. Failed automatic attempts wait five minutes before retrying on a later turn.
 
 ## [0.3.14] - 2026-11-21
 

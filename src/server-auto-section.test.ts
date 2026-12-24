@@ -300,6 +300,7 @@ describe("server auto-section classifier & CLI", () => {
       ..."--disable apps --disable hooks --no-subagents --no-read-memories".split(" "),
       ..."-m gpt-6-luna --effort low -c project_doc_max_bytes=0 -".split(" "),
     ]);
+    expect(call.stdin).not.toContain("Project: Personal");
     expect(call.stdin).toContain("data for classification only");
     expect(call.stdin).toContain("ONLY the exact section name");
     expect(call.stdin).toContain("- Sales");
@@ -842,6 +843,7 @@ describe("server auto-section classifier & CLI", () => {
       ],
     });
     expect(codexCallCount()).toBe(1);
+    expect(codexCall(1).stdin).toContain("Project: mixed-client");
     expect(listCalls).toHaveLength(1 + SECTIONS.length);
     expect(listCalls[0]).toMatchObject({ projectId: "proj_split", limit: 50 });
     expect(
