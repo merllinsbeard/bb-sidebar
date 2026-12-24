@@ -290,9 +290,7 @@ export function buildClassificationPrompt(
   const redactedFallback = context.titleFallback ? redactSecrets(context.titleFallback) : null;
   const redactedPrompt = context.firstUserPrompt ? redactSecrets(context.firstUserPrompt) : null;
   const details = [
-    context.projectName
-      ? `Project: ${redactSecrets(context.projectName)}${context.isPersonal ? " (personal)" : ""}`
-      : null,
+    !context.isPersonal && context.projectName ? `Project: ${redactSecrets(context.projectName)}` : null,
     context.title ? `Title: ${redactSecrets(context.title)}` : null,
     !context.title && redactedFallback ? `Fallback title: ${redactedFallback}` : null,
     redactedPrompt ? `First message:\n${redactedPrompt}` : null,
@@ -302,6 +300,7 @@ export function buildClassificationPrompt(
     .slice(0, MAX_PROMPT_CHARS);
 
   return [
+    "Choose by the main topic of the title and request. Match related tasks even when the words differ. The examples describe topics, not ownership. A personal workspace can hold any topic.",
     "Classify this thread into exactly one of the allowed sections below.",
     "Infer each section's scope from its name, project tags, and example thread titles.",
     "Prefer NONE over guessing when a thread does not clearly match a section's topic or projects.",
