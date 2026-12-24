@@ -35,6 +35,12 @@ Park threads while waiting on someone else. Use **Park thread** in the context m
 
 Use **Parent** in a thread's context menu to search threads in the same project, choose a parent, or select **None** to remove it. The current parent is checked; the thread itself and its descendants are excluded.
 
+## Automatic thread sections
+
+Enable **Auto-classify thread sections** under Sections. The sidebar checks the project and its history first. For ambiguous threads it runs `codex exec` with `gpt-6-luna` on the BB server. The server needs a signed-in Codex CLI with access to Luna (tested with 0.180.0). The classifier sends the thread title, initial message excerpt, project name, section names and sample titles to Codex. It leaves uncertain matches unassigned.
+
+Preview a decision with `bb sidebar classify --thread ID --dry-run --json`. Omit `--dry-run` to apply it. The BB service selection for commit messages is independent.
+
 ## Thread titles
 
 Double-click a title or choose **Rename**. Clear the field and press Tab to insert a suggestion, then edit it before pressing Enter. Esc cancels. A lock marks a protected name. Choose **Allow automatic titles** to let the agent rename it again. The context menu also offers undo and up to 20 recent title changes.

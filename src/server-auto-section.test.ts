@@ -15,35 +15,35 @@ const SECTIONS = [
   { id: "sec_sales", name: "Sales", createdAt: 3, updatedAt: 3 },
 ];
 
-const FAKE_CLAUDE = `#!/bin/sh
+const FAKE_CODEX = `#!/bin/sh
 set -eu
-count_file="$FAKE_CLAUDE_DIR/count"
+count_file="$FAKE_CODEX_DIR/count"
 n=0
 if [ -f "$count_file" ]; then n=$(cat "$count_file"); fi
 n=$((n + 1))
 printf '%s' "$n" > "$count_file"
-printf '%s\\n' "$@" > "$FAKE_CLAUDE_DIR/args-$n.txt"
-pwd > "$FAKE_CLAUDE_DIR/cwd-$n.txt"
-cat > "$FAKE_CLAUDE_DIR/stdin-$n.txt"
-if [ "\${FAKE_CLAUDE_HANG:-}" = "1" ]; then
-  echo $$ > "$FAKE_CLAUDE_DIR/pid"
+printf '%s\\n' "$@" > "$FAKE_CODEX_DIR/args-$n.txt"
+pwd > "$FAKE_CODEX_DIR/cwd-$n.txt"
+cat > "$FAKE_CODEX_DIR/stdin-$n.txt"
+if [ "\${FAKE_CODEX_HANG:-}" = "1" ]; then
+  echo $$ > "$FAKE_CODEX_DIR/pid"
   exec sleep 30
 fi
-if [ -n "\${FAKE_CLAUDE_STDERR:-}" ]; then
-  printf '%s\\n' "$FAKE_CLAUDE_STDERR" >&2
+if [ -n "\${FAKE_CODEX_STDERR:-}" ]; then
+  printf '%s\\n' "$FAKE_CODEX_STDERR" >&2
 fi
-if [ -n "\${FAKE_CLAUDE_STDOUT:-}" ]; then
-  printf '%s\\n' "$FAKE_CLAUDE_STDOUT"
+if [ -n "\${FAKE_CODEX_STDOUT:-}" ]; then
+  printf '%s\\n' "$FAKE_CODEX_STDOUT"
 fi
-exit "\${FAKE_CLAUDE_EXIT:-0}"
+exit "\${FAKE_CODEX_EXIT:-0}"
 `;
 
 const FAKE_ENV_KEYS = [
-  "FAKE_CLAUDE_DIR",
-  "FAKE_CLAUDE_STDOUT",
-  "FAKE_CLAUDE_STDERR",
-  "FAKE_CLAUDE_EXIT",
-  "FAKE_CLAUDE_HANG",
+  "FAKE_CODEX_DIR",
+  "FAKE_CODEX_STDOUT",
+  "FAKE_CODEX_STDERR",
+  "FAKE_CODEX_EXIT",
+  "FAKE_CODEX_HANG",
 ] as const;
 
 describe("auto-section pure helpers", () => {
@@ -61,6 +61,7 @@ describe("auto-section pure helpers", () => {
     expect(parseClassifiedSection("  **ops & infra**  ", SECTIONS)?.id).toBe("sec_ops");
     expect(parseClassifiedSection("```\n`Sales`\n```", SECTIONS)?.id).toBe("sec_sales");
     expect(parseClassifiedSection("Section: Sidebar", SECTIONS)?.id).toBe("sec_sidebar");
+    expect(parseClassifiedSection("Sales\nSidebar", SECTIONS)).toBeNull();
     expect(parseClassifiedSection("NONE", SECTIONS)).toBeNull();
     expect(parseClassifiedSection("none", SECTIONS)).toBeNull();
     expect(parseClassifiedSection("Invented Section", SECTIONS)).toBeNull();
@@ -119,13 +120,13 @@ describe("server auto-section classifier & CLI", () => {
   beforeEach(() => {
     const cache = join(import.meta.dirname, "..", "node_modules", ".cache");
     mkdirSync(cache, { recursive: true });
-    binDir = mkdtempSync(join(cache, "fake-claude-"));
-    writeFileSync(join(binDir, "claude"), FAKE_CLAUDE);
-    chmodSync(join(binDir, "claude"), 0o755);
+    binDir = mkdtempSync(join(cache, "fake-codex-"));
+    writeFileSync(join(binDir, "codex"), FAKE_CODEX);
+    chmodSync(join(binDir, "codex"), 0o755);
     process.env.PATH = `${binDir}:/usr/bin:/bin`;
     for (const key of FAKE_ENV_KEYS) delete process.env[key];
-    process.env.FAKE_CLAUDE_DIR = binDir;
-    process.env.FAKE_CLAUDE_STDOUT = "Sales";
+    process.env.FAKE_CODEX_DIR = binDir;
+    process.env.FAKE_CODEX_STDOUT = "Sales";
   });
 
   afterEach(() => {
@@ -135,12 +136,12 @@ describe("server auto-section classifier & CLI", () => {
     rmSync(binDir, { recursive: true, force: true });
   });
 
-  function claudeCallCount(): number {
+  function codexCallCount(): number {
     const countFile = join(binDir, "count");
     return existsSync(countFile) ? Number(readFileSync(countFile, "utf8").trim()) : 0;
   }
 
-  function claudeCall(index = 1) {
+  function codexCall(index = 1) {
     return {
       args: readFileSync(join(binDir, `args-${index}.txt`), "utf8")
         .split("\n")
@@ -244,7 +245,7 @@ describe("server auto-section classifier & CLI", () => {
     }
   }
 
-  it("classifies deterministically with zero claude invocations and supports --dry-run", async () => {
+  it("classifies deterministically with zero codex invocations and supports --dry-run", async () => {
     const t = projectThread({ id: "thr_det", projectId: "proj_1", title: "Fix sidebar bug" });
     const { bb, harness, updated } = setupHost({
       threads: [t],
@@ -262,7 +263,7 @@ describe("server auto-section classifier & CLI", () => {
       ],
     });
     expect(updated).toEqual([]);
-    expect(claudeCallCount()).toBe(0);
+    expect(codexCallCount()).toBe(0);
 
     const real = await harness.behavior.runCli(["classify", "--thread", "thr_det", "--json"]);
     expect(real.exitCode).toBe(0);
@@ -271,10 +272,10 @@ describe("server auto-section classifier & CLI", () => {
       results: [{ threadId: "thr_det", status: "assigned", method: "deterministic", section: { id: "sec_sidebar" } }],
     });
     expect(updated).toEqual([{ threadId: "thr_det", sectionId: "sec_sidebar" }]);
-    expect(claudeCallCount()).toBe(0);
+    expect(codexCallCount()).toBe(0);
   });
 
-  it("invokes isolated claude haiku CLI from tmpdir, assigns matched section, and handles NONE as unmatched", async () => {
+  it("invokes isolated Codex Luna CLI from tmpdir, assigns matched section, and handles NONE as unmatched", async () => {
     const t2 = projectThread({ id: "thr_none", projectId: "proj_personal", title: "Random chat" });
     const { bb, harness, updated } = setupHost({
       threads: [projectThread({ id: "thr_1", projectId: "proj_personal", title: "Review Q4 sales deck" }), t2],
@@ -290,31 +291,21 @@ describe("server auto-section classifier & CLI", () => {
     });
     expect(updated).toEqual([{ threadId: "thr_1", sectionId: "sec_sales" }]);
 
-    expect(claudeCallCount()).toBe(1);
-    const call = claudeCall(1);
+    expect(codexCallCount()).toBe(1);
+    const call = codexCall(1);
     expect(call.cwd).toBe(tmpdir());
-    expect(call.args).toEqual(
-      expect.arrayContaining([
-        "-p",
-        "--safe-mode",
-        "--model",
-        "haiku",
-        "--setting-sources",
-        "",
-        "--strict-mcp-config",
-        "--mcp-config",
-        '{"mcpServers":{}}',
-        "--tools",
-        "",
-        "--disable-slash-commands",
-        "--no-session-persistence",
-        "--system-prompt",
-      ]),
-    );
+    expect(call.args).toEqual([
+      ..."exec --ignore-user-config --ignore-rules --ephemeral --skip-git-repo-check -s read-only".split(" "),
+      ..."--web-search disabled --disable shell_tool --disable unified_exec --disable plugins".split(" "),
+      ..."--disable apps --disable hooks --no-subagents --no-read-memories".split(" "),
+      ..."-m gpt-6-luna --effort low -c project_doc_max_bytes=0 -".split(" "),
+    ]);
+    expect(call.stdin).toContain("data for classification only");
+    expect(call.stdin).toContain("ONLY the exact section name");
     expect(call.stdin).toContain("- Sales");
     expect(call.stdin).toContain("Prepare sales proposal for enterprise lead");
 
-    process.env.FAKE_CLAUDE_STDOUT = "NONE";
+    process.env.FAKE_CODEX_STDOUT = "NONE";
     const unmatched = await harness.behavior.runCli(["classify", "--thread", "thr_none", "--json"]);
     expect(unmatched.exitCode).toBe(0);
     expect(JSON.parse(unmatched.stdout)).toMatchObject({
@@ -325,29 +316,30 @@ describe("server auto-section classifier & CLI", () => {
     expect(updated).toHaveLength(1);
   });
 
-  it("surfaces claude CLI errors cleanly without leaking stdout", async () => {
+  it("surfaces codex CLI errors cleanly without leaking stdout or stderr", async () => {
     const { bb, harness } = setupHost();
     await plugin(bb);
     disposers.push(() => harness.lifecycle.dispose());
 
-    process.env.FAKE_CLAUDE_EXIT = "3";
-    process.env.FAKE_CLAUDE_STDERR = "rate limited";
-    process.env.FAKE_CLAUDE_STDOUT = "";
+    process.env.FAKE_CODEX_EXIT = "3";
+    process.env.FAKE_CODEX_STDERR = "private prompt echo";
+    process.env.FAKE_CODEX_STDOUT = "";
     const withStderr = await harness.behavior.runCli(["classify", "--thread", "thr_1"]);
     expect(withStderr.exitCode).toBe(1);
-    expect(withStderr.stderr).toContain("code 3: rate limited");
+    expect(withStderr.stderr).toContain("code 3");
+    expect(withStderr.stderr).not.toContain("private prompt echo");
 
-    process.env.FAKE_CLAUDE_EXIT = "4";
-    process.env.FAKE_CLAUDE_STDERR = "";
-    process.env.FAKE_CLAUDE_STDOUT = "secret prompt echo";
+    process.env.FAKE_CODEX_EXIT = "4";
+    process.env.FAKE_CODEX_STDERR = "";
+    process.env.FAKE_CODEX_STDOUT = "secret prompt echo";
     const silentFail = await harness.behavior.runCli(["classify", "--thread", "thr_1"]);
     expect(silentFail.exitCode).toBe(1);
-    expect(silentFail.stderr).toContain("code 4 and printed no error");
+    expect(silentFail.stderr).toContain("code 4");
     expect(silentFail.stderr).not.toContain("secret");
 
-    process.env.FAKE_CLAUDE_EXIT = "0";
-    process.env.FAKE_CLAUDE_STDERR = "";
-    process.env.FAKE_CLAUDE_STDOUT = "";
+    process.env.FAKE_CODEX_EXIT = "0";
+    process.env.FAKE_CODEX_STDERR = "";
+    process.env.FAKE_CODEX_STDOUT = "";
     const emptyReply = await harness.behavior.runCli(["classify", "--thread", "thr_1"]);
     expect(emptyReply.exitCode).toBe(1);
     expect(emptyReply.stderr).toContain("empty reply");
@@ -356,6 +348,34 @@ describe("server auto-section classifier & CLI", () => {
     const missingBin = await harness.behavior.runCli(["classify", "--thread", "thr_1"]);
     expect(missingBin.exitCode).toBe(1);
     expect(missingBin.stderr).toContain("not installed on PATH");
+  });
+
+  it.each([false, true])("preserves a concurrent section edit with force=%s", async (force) => {
+    const thread = projectThread({
+      id: "thr_edit",
+      projectId: "proj_personal",
+      title: "Sales",
+      sectionId: force ? "sec_ops" : null,
+    });
+    const { bb, harness, updated } = setupHost({
+      threads: [thread],
+      eventsForThread: () => {
+        thread.sectionId = "sec_sidebar";
+        return [];
+      },
+    });
+    await plugin(bb);
+    disposers.push(() => harness.lifecycle.dispose());
+    const result = await harness.behavior.runCli([
+      "classify",
+      "--thread",
+      thread.id,
+      "--json",
+      ...(force ? ["--force"] : []),
+    ]);
+    expect(codexCallCount()).toBe(1);
+    expect(JSON.parse(result.stdout).results[0]).toMatchObject({ status: "skipped", reason: "section_changed" });
+    expect(updated).toEqual([]);
   });
 
   it("skips hidden, child, and already-sectioned threads unless --force is passed", async () => {
@@ -379,7 +399,7 @@ describe("server auto-section classifier & CLI", () => {
         results: [{ threadId: id, status: "skipped", reason }],
       });
     }
-    expect(claudeCallCount()).toBe(0);
+    expect(codexCallCount()).toBe(0);
     expect(updated).toEqual([]);
 
     const forced = await harness.behavior.runCli(["classify", "--thread", "thr_done", "--force", "--json"]);
@@ -387,7 +407,7 @@ describe("server auto-section classifier & CLI", () => {
       assigned: 1,
       results: [{ threadId: "thr_done", status: "assigned", section: { id: "sec_sales" } }],
     });
-    expect(claudeCallCount()).toBe(1);
+    expect(codexCallCount()).toBe(1);
   });
 
   it("reads the first user prompt from client/turn/requested events when client/thread/start params are empty", async () => {
@@ -423,7 +443,7 @@ describe("server auto-section classifier & CLI", () => {
     const res = await harness.behavior.runCli(["classify", "--thread", "thr_req", "--json"]);
     expect(res.exitCode).toBe(0);
     expect(updated).toEqual([{ threadId: "thr_req", sectionId: "sec_sales" }]);
-    expect(claudeCall(1).stdin).toContain("Draft enterprise pricing quote for Acme");
+    expect(codexCall(1).stdin).toContain("Draft enterprise pricing quote for Acme");
   });
 
   it("includes recent sectioned thread examples while excluding target, child, and hidden threads, and tolerates list failures", async () => {
@@ -481,7 +501,7 @@ describe("server auto-section classifier & CLI", () => {
 
     const res = await harness.behavior.runCli(["classify", "--thread", "thr_target", "--force", "--dry-run", "--json"]);
     expect(res.exitCode).toBe(0);
-    const stdin = claudeCall(1).stdin;
+    const stdin = codexCall(1).stdin;
     expect(stdin).toContain('- Sales (examples: "Q4 enterprise \'VIP\' renewal"; "Cold outreach sequence")');
     expect(stdin).toContain('- Ops & Infra (examples: "Rotate production TLS certificates")');
     expect(stdin).toContain("\n- Sidebar\n");
@@ -501,7 +521,7 @@ describe("server auto-section classifier & CLI", () => {
     const fallbackRes = await failingHost.harness.behavior.runCli(["classify", "--thread", "thr_fallback", "--json"]);
     expect(fallbackRes.exitCode).toBe(0);
     expect(failingHost.updated).toEqual([{ threadId: "thr_fallback", sectionId: "sec_sales" }]);
-    expect(claudeCall(2).stdin).toContain("\n- Sales\n");
+    expect(codexCall(2).stdin).toContain("\n- Sales\n");
   });
 
   it("queries examples per sectionId to avoid global page starvation and handles partial list failures", async () => {
@@ -551,7 +571,7 @@ describe("server auto-section classifier & CLI", () => {
 
     const res = await harness.behavior.runCli(["classify", "--thread", "thr_starved_target", "--dry-run", "--json"]);
     expect(res.exitCode).toBe(0);
-    const stdin = claudeCall(1).stdin;
+    const stdin = codexCall(1).stdin;
     expect(stdin).toContain('- Sales (examples: "Enterprise deal desk")');
     expect(stdin).toContain('- Ops & Infra (examples: "Upgrade PostgreSQL cluster")');
     expect(stdin).toContain("\n- Sidebar\n");
@@ -576,7 +596,7 @@ describe("server auto-section classifier & CLI", () => {
       "--json",
     ]);
     expect(partialRes.exitCode).toBe(0);
-    const partialStdin = claudeCall(2).stdin;
+    const partialStdin = codexCall(2).stdin;
     expect(partialStdin).toContain('- Sales (examples: "Enterprise deal desk")');
     expect(partialStdin).toContain("\n- Ops & Infra\n");
   });
@@ -589,33 +609,33 @@ describe("server auto-section classifier & CLI", () => {
     await plugin(bb);
     disposers.push(() => harness.lifecycle.dispose());
 
-    process.env.FAKE_CLAUDE_EXIT = "2";
-    process.env.FAKE_CLAUDE_STDERR = "temporary outage";
-    process.env.FAKE_CLAUDE_STDOUT = "";
+    process.env.FAKE_CODEX_EXIT = "2";
+    process.env.FAKE_CODEX_STDERR = "temporary outage";
+    process.env.FAKE_CODEX_STDOUT = "";
     await triggerIdle(harness, t);
-    await vi.waitFor(() => expect(claudeCallCount()).toBe(1));
+    await vi.waitFor(() => expect(codexCallCount()).toBe(1));
     await new Promise((resolve) => setTimeout(resolve, 40));
     expect(updated).toEqual([]);
 
-    process.env.FAKE_CLAUDE_EXIT = "0";
-    process.env.FAKE_CLAUDE_STDERR = "";
-    process.env.FAKE_CLAUDE_STDOUT = "Sales";
+    process.env.FAKE_CODEX_EXIT = "0";
+    process.env.FAKE_CODEX_STDERR = "";
+    process.env.FAKE_CODEX_STDOUT = "Sales";
     await triggerIdle(harness, t);
     await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(claudeCallCount()).toBe(1);
+    expect(codexCallCount()).toBe(1);
     expect(updated).toEqual([]);
 
     const cliDryRun = await harness.behavior.runCli(["classify", "--thread", "thr_retry", "--dry-run", "--json"]);
     expect(cliDryRun.exitCode).toBe(0);
-    expect(claudeCallCount()).toBe(2);
+    expect(codexCallCount()).toBe(2);
 
     now += 5 * 60 * 1_000 + 1;
     await triggerIdle(harness, t);
     await vi.waitFor(() => expect(updated).toEqual([{ threadId: "thr_retry", sectionId: "sec_sales" }]));
-    expect(claudeCallCount()).toBe(3);
+    expect(codexCallCount()).toBe(3);
   });
 
-  it("does not re-invoke claude after terminal assigned or unmatched decisions and respects autoClassifySections toggle", async () => {
+  it("does not re-invoke codex after terminal assigned or unmatched decisions and respects autoClassifySections toggle", async () => {
     const tAssigned = projectThread({ id: "thr_auto", projectId: "proj_personal", title: "Enterprise sales" });
     const tUnmatched = projectThread({ id: "thr_unmatched", projectId: "proj_personal", title: "Misc note" });
     const tCli = projectThread({ id: "thr_cli", projectId: "proj_personal", title: "CLI classified" });
@@ -626,34 +646,34 @@ describe("server auto-section classifier & CLI", () => {
 
     await triggerIdle(harness, tAssigned);
     await vi.waitFor(() => expect(updated).toEqual([{ threadId: "thr_auto", sectionId: "sec_sales" }]));
-    expect(claudeCallCount()).toBe(1);
+    expect(codexCallCount()).toBe(1);
 
     tAssigned.sectionId = null;
     await triggerIdle(harness, tAssigned);
     await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(claudeCallCount()).toBe(1);
+    expect(codexCallCount()).toBe(1);
 
-    process.env.FAKE_CLAUDE_STDOUT = "NONE";
+    process.env.FAKE_CODEX_STDOUT = "NONE";
     await triggerIdle(harness, tUnmatched);
-    await vi.waitFor(() => expect(claudeCallCount()).toBe(2));
+    await vi.waitFor(() => expect(codexCallCount()).toBe(2));
     await new Promise((resolve) => setTimeout(resolve, 40));
     await triggerIdle(harness, tUnmatched);
     await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(claudeCallCount()).toBe(2);
+    expect(codexCallCount()).toBe(2);
 
-    process.env.FAKE_CLAUDE_STDOUT = "Sales";
+    process.env.FAKE_CODEX_STDOUT = "Sales";
     const cliRes = await harness.behavior.runCli(["classify", "--thread", "thr_cli", "--json"]);
     expect(cliRes.exitCode).toBe(0);
-    expect(claudeCallCount()).toBe(3);
+    expect(codexCallCount()).toBe(3);
     tCli.sectionId = null;
     await triggerIdle(harness, tCli);
     await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(claudeCallCount()).toBe(3);
+    expect(codexCallCount()).toBe(3);
 
     await harness.behavior.callRpc("updateSidebarSettings", { autoClassifySections: false });
     await triggerIdle(harness, tOff);
     await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(claudeCallCount()).toBe(3);
+    expect(codexCallCount()).toBe(3);
   });
 
   it("does not lock out a thread skipped for no_content so it classifies once content arrives", async () => {
@@ -687,21 +707,21 @@ describe("server auto-section classifier & CLI", () => {
 
     await triggerIdle(harness, t);
     await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(claudeCallCount()).toBe(0);
+    expect(codexCallCount()).toBe(0);
     expect(updated).toEqual([]);
 
     hasContent = true;
     await triggerIdle(harness, t);
     await vi.waitFor(() => expect(updated).toEqual([{ threadId: "thr_empty", sectionId: "sec_sales" }]));
-    expect(claudeCallCount()).toBe(1);
+    expect(codexCallCount()).toBe(1);
   });
 
-  it("aborts an in-flight claude process cleanly on plugin disposal", async () => {
+  it("aborts an in-flight codex process cleanly on plugin disposal", async () => {
     const { bb, harness } = setupHost();
     await plugin(bb);
     disposers.push(() => harness.lifecycle.dispose());
 
-    process.env.FAKE_CLAUDE_HANG = "1";
+    process.env.FAKE_CODEX_HANG = "1";
     const pending = harness.behavior.runCli(["classify", "--thread", "thr_1"]);
 
     const pidFile = join(binDir, "pid");
@@ -806,7 +826,7 @@ describe("server auto-section classifier & CLI", () => {
       assigned: 1,
       results: [{ threadId: "thr_smena_new", status: "assigned", method: "deterministic", section: { id: "sec_ops" } }],
     });
-    expect(claudeCallCount()).toBe(0);
+    expect(codexCallCount()).toBe(0);
     expect(updated).toEqual([{ threadId: "thr_smena_new", sectionId: "sec_ops" }]);
     expect(listCalls).toHaveLength(1);
     expect(listCalls[0]).toMatchObject({ projectId: "proj_smena", archived: false, hasParent: false, limit: 50 });
@@ -821,7 +841,7 @@ describe("server auto-section classifier & CLI", () => {
         { threadId: "thr_split_new", status: "matched_dry_run", method: "model", section: { id: "sec_sales" } },
       ],
     });
-    expect(claudeCallCount()).toBe(1);
+    expect(codexCallCount()).toBe(1);
     expect(listCalls).toHaveLength(1 + SECTIONS.length);
     expect(listCalls[0]).toMatchObject({ projectId: "proj_split", limit: 50 });
     expect(
@@ -894,13 +914,13 @@ describe("server auto-section classifier & CLI", () => {
       ],
     });
     expect(updated).toEqual([{ threadId: "thr_weconn_new", sectionId: "sec_ops" }]);
-    expect(claudeCallCount()).toBe(0);
+    expect(codexCallCount()).toBe(0);
     expect(listCalls).toHaveLength(1);
     expect(listCalls[0]).toMatchObject({ projectId: "proj_weconn", archived: false, hasParent: false, limit: 50 });
     expect(listCalls.some((call) => call?.sectionId !== undefined)).toBe(false);
   });
 
-  it("tags non-personal example projects, omits personal tags, and redacts secrets in prompts sent to claude", async () => {
+  it("tags non-personal example projects, omits personal tags, and redacts secrets in prompts sent to codex", async () => {
     const target = projectThread({
       id: "thr_secret",
       projectId: "proj_personal",
@@ -952,7 +972,8 @@ describe("server auto-section classifier & CLI", () => {
           type: "client/turn/requested" as const,
           data: {
             prompt:
-              "Debug https://api.merlinmachines.com/health with Authorization: Bearer dmcp_secret1234567890 and sk-live-secret1234567890",
+              "Debug https://api.merlinmachines.com/health with Authorization: Bearer dmcp_secret1234567890 and sk-live-secret1234567890 " +
+              "x".repeat(1500),
           },
         },
       ],
@@ -962,10 +983,11 @@ describe("server auto-section classifier & CLI", () => {
 
     const res = await harness.behavior.runCli(["classify", "--thread", "thr_secret", "--dry-run", "--json"]);
     expect(res.exitCode).toBe(0);
-    const stdin = claudeCall(1).stdin;
+    const stdin = codexCall(1).stdin;
     expect(stdin).toContain('- Sales (examples: "[project: weconn-miniapp] Miniapp payment funnel")');
     expect(stdin).toContain('- Ops & Infra (examples: "Renew VPN config")');
     expect(stdin).not.toContain("[project: Personal]");
+    expect(stdin.split("Thread context:\n")[1]).toHaveLength(1200);
     expect(stdin).toContain("https://api.merlinmachines.com/health");
     expect(stdin).toContain("Authorization: Bearer [REDACTED]");
     expect(stdin).not.toContain("dmcp_secret1234567890");

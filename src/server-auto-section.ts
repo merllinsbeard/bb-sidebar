@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import {
-  CLAUDE_SYSTEM_PROMPT,
   type SectionCandidate,
   type SectionExampleThread,
   buildClassificationPrompt,
@@ -25,22 +24,35 @@ const CLASSIFIER_TIMEOUT_MS = 30_000;
 const PROJECT_HISTORY_FETCH_LIMIT = 50;
 const SECTION_EXAMPLE_FETCH_LIMIT = 40;
 
-const CLAUDE_ARGS = [
-  "-p",
-  "--safe-mode",
-  "--model",
-  "haiku",
-  "--setting-sources",
-  "",
-  "--strict-mcp-config",
-  "--mcp-config",
-  '{"mcpServers":{}}',
-  "--tools",
-  "",
-  "--disable-slash-commands",
-  "--no-session-persistence",
-  "--system-prompt",
-  CLAUDE_SYSTEM_PROMPT,
+const CODEX_ARGS = [
+  "exec",
+  "--ignore-user-config",
+  "--ignore-rules",
+  "--ephemeral",
+  "--skip-git-repo-check",
+  "-s",
+  "read-only",
+  "--web-search",
+  "disabled",
+  "--disable",
+  "shell_tool",
+  "--disable",
+  "unified_exec",
+  "--disable",
+  "plugins",
+  "--disable",
+  "apps",
+  "--disable",
+  "hooks",
+  "--no-subagents",
+  "--no-read-memories",
+  "-m",
+  "gpt-6-luna",
+  "--effort",
+  "low",
+  "-c",
+  "project_doc_max_bytes=0",
+  "-",
 ];
 
 export const AUTO_SECTION_MIGRATION = `CREATE TABLE IF NOT EXISTS section_classification_attempts (
@@ -88,33 +100,27 @@ async function resolveProjectContext(
   };
 }
 
-function runClaude(prompt: string, signal: AbortSignal): Promise<string> {
+function runCodex(prompt: string, signal: AbortSignal): Promise<string> {
   const runSignal = AbortSignal.any([signal, AbortSignal.timeout(CLASSIFIER_TIMEOUT_MS)]);
   return new Promise((resolve, reject) => {
-    const child = spawn("claude", CLAUDE_ARGS, { cwd: tmpdir(), signal: runSignal });
+    const child = spawn("codex", CODEX_ARGS, { cwd: tmpdir(), signal: runSignal, stdio: ["pipe", "pipe", "ignore"] });
     let stdout = "";
-    let stderr = "";
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       stdout += chunk;
-    });
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
-      stderr += chunk;
     });
     child.stdin.on("error", () => {});
     child.on("error", (error) => {
       reject(
         (error as NodeJS.ErrnoException).code === "ENOENT"
-          ? new Error("Claude Code CLI (`claude`) is not installed on PATH")
+          ? new Error("Codex CLI (`codex`) is not installed on PATH")
           : error,
       );
     });
     child.on("close", (code) => {
       const text = stdout.trim();
       if (code === 0 && text) return resolve(text);
-      if (code === 0) return reject(new Error("Claude Code returned an empty reply"));
-      const detail = stderr.trim().slice(-500);
-      const suffix = detail ? `: ${detail}` : " and printed no error";
-      reject(new Error(`Claude Code exited with code ${code}${suffix}`));
+      if (code === 0) return reject(new Error("Codex returned an empty reply"));
+      reject(new Error(code === null ? "Codex terminated" : `Codex exited with code ${code}`));
     });
     child.stdin.end(prompt);
   });
@@ -234,7 +240,7 @@ export function createServerAutoSection(
       sectionExamples,
     });
 
-    const rawOutput = await runClaude(prompt, signal);
+    const rawOutput = await runCodex(prompt, signal);
     const matched = parseClassifiedSection(rawOutput, sections);
 
     if (!matched) {
@@ -245,6 +251,11 @@ export function createServerAutoSection(
       return { threadId, status: "unmatched", method: "model", section: null };
     }
 
+    if (!options.dryRun) {
+      const current = await bb.sdk.threads.get({ threadId, signal });
+      if (current.sectionId !== thread.sectionId) return skip("section_changed");
+      if (!isVisibleRootThread(current)) return skip("no_longer_visible_root");
+    }
     return assignSection(threadId, matched, "model", options.dryRun);
   }
 
