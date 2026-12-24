@@ -66,10 +66,9 @@ function TitleEditor({
   className,
   setPending,
 }: Omit<Props, "editing"> & { info: TitleInfo | undefined; setPending: (title: string | null) => void }) {
-  // A concurrent rename must neither replace the draft nor move its expected title.
-  const [original] = useState(thread);
-  const title = threadStoredTitle(original);
-  const change = useTitleChange(original.id, original.title);
+  const [threadAtOpen] = useState(thread);
+  const title = threadStoredTitle(threadAtOpen);
+  const change = useTitleChange(threadAtOpen.id, threadAtOpen.title);
   const suggestion = info?.suggestion?.trim() || info?.history.find((old) => old !== title) || title;
   const [draft, setDraft] = useState(title);
   const dirty = useRef(false);
@@ -97,7 +96,7 @@ function TitleEditor({
   return (
     <input
       autoFocus
-      aria-label={`Rename ${threadDisplayTitle(original)}`}
+      aria-label={`Rename ${threadDisplayTitle(threadAtOpen)}`}
       placeholder={`Tab · ${suggestion}`}
       title={`Clear and press Tab to insert “${suggestion}”`}
       value={draft}

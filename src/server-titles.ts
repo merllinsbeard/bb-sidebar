@@ -8,7 +8,7 @@ export const TITLE_MIGRATION = `CREATE TABLE IF NOT EXISTS sidebar_titles (
 )`;
 
 type Previous = { title: string; locked: boolean };
-type State = Omit<TitleInfo, "history"> & { history: Previous[] };
+type State = Omit<TitleInfo, "history"> & { history: Previous[]; observed?: boolean };
 type Row = { thread_id: string; state: string };
 
 interface Refinement {
@@ -20,7 +20,7 @@ interface Refinement {
   activity?: string;
 }
 
-function present(state: State): TitleInfo {
+function present({ observed: _observed, ...state }: State): TitleInfo {
   const history = state.history.map((entry) => entry.title);
   return { ...state, history, suggestion: state.suggestion ?? history.find((title) => title !== state.title) ?? null };
 }
@@ -31,6 +31,7 @@ function replace(state: State, title: string | null, locked: boolean) {
     state.history.unshift({ title: state.title, locked: state.locked });
     state.history.splice(20);
   }
+  delete state.observed;
   state.title = title;
   state.locked = locked;
   if (state.suggestion === title) state.suggestion = null;
@@ -39,7 +40,10 @@ function replace(state: State, title: string | null, locked: boolean) {
 function reconcile(saved: State | undefined, title: string | null): State {
   if (!saved) return { title, locked: title !== null, history: [], description: "", activity: "", suggestion: null };
   // BB assigns its first native title after thread.created. Other unknown edits may be manual.
-  if (saved.title !== title) replace(saved, title, saved.title !== null && title !== null);
+  if (saved.title !== title) {
+    replace(saved, title, saved.title !== null && title !== null);
+    saved.observed = true;
+  }
   return saved;
 }
 
@@ -111,6 +115,7 @@ export function createServerTitles({ bb, db }: ServerContext) {
           const prior = state.history.shift();
           if (!prior) throw new Error("No earlier title.");
           if (prior.title !== state.title) state.suggestion = state.title;
+          delete state.observed;
           Object.assign(state, prior);
           break;
         }
@@ -152,25 +157,24 @@ export function createServerTitles({ bb, db }: ServerContext) {
     return serial(threadId, async () => {
       const live = (await bb.sdk.threads.get({ threadId })).title;
       const saved = load(threadId);
-      // A newer edit after BB saved its result already won. Don't overwrite it.
       if (live !== title) {
         const newer = saved ?? reconcile(undefined, live);
         if (newer.title !== live) replace(newer, live, live !== null);
         return save(threadId, newer);
       }
-      // An event may have observed BB's write before regeneration returned.
-      if (saved?.title === title && saved.history[0] && title !== previous) {
-        Object.assign(saved, saved.history.shift());
-      }
       const state = saved ?? reconcile(undefined, previous);
+      if (state.title === title && title !== previous) {
+        if (!state.observed) return save(threadId, state);
+        const beforeObservation = state.history.shift();
+        state.title = beforeObservation?.title ?? previous;
+        state.locked = beforeObservation?.locked ?? false;
+        delete state.observed;
+      }
       if (state.title !== previous && state.title !== title) {
         state.suggestion = title;
         return commit(threadId, live, state);
       }
-      if (title !== previous) {
-        if (state.title === title) state.locked = false;
-        else replace(state, title, false);
-      }
+      if (title !== previous) replace(state, title, false);
       return save(threadId, state);
     });
   }

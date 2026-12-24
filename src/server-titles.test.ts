@@ -152,3 +152,11 @@ it("keeps the lock and history when generation returns the same name", async () 
   expect(await titles.noteGenerated(threadId, "Mine", "Mine")).toEqual(manual);
   expect(titles.live.title).toBe("Mine");
 });
+
+it("keeps a manual lock if the pending generator happens to choose the same name", async () => {
+  const titles = setup("Original");
+  const manual = await titles.changeTitle({ threadId, action: "manual", expectedTitle: "Original", title: "Mine" });
+  await titles.observe(threadId, "Mine");
+  expect(await titles.noteGenerated(threadId, "Original", "Mine")).toEqual(manual);
+  expect(await titles.refine({ threadId, title: "Another" })).toMatchObject({ title: "Mine", locked: true });
+});

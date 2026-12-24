@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { inbox, listProps, loadInboxApp, thread } from "./test-inbox";
