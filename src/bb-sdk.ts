@@ -26,6 +26,7 @@ import {
   PROJECTS_TAG,
   SIDE_CHATS_TAG,
   SIDEBAR_SETTINGS_TAG,
+  TITLE_INDEX_TAG,
 } from "./rpc-tags";
 
 export {
@@ -118,6 +119,7 @@ function taggedRead<Method extends keyof SidebarRpc>(tags: readonly string[]) {
 }
 
 const sidebarReads = {
+  getTitleIndex: taggedRead<"getTitleIndex">([TITLE_INDEX_TAG]),
   getProjectColors: taggedRead<"getProjectColors">([PROJECT_COLORS_TAG]),
   getSidebarSettings: taggedRead<"getSidebarSettings">([SIDEBAR_SETTINGS_TAG]),
   listProjects: taggedRead<"listProjects">([PROJECTS_TAG]),

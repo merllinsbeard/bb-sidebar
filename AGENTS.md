@@ -110,12 +110,12 @@ archive. Thread rows, child rows, and hover-card subthreads are links to
 `thread.href`, so bb routes the click (Cmd/Ctrl opens a split);
 `navigate.toThread` would also turn off the thread's saved Full Screen. Rows
 still call `onNavigate`; only clicks that are not links use `useBbNavigate`.
-Title saves use the optimistic SDK client.
+Show pending title edits locally. Save through the changeTitle RPC with the title seen when editing began.
 Root pinning keeps the lifecycle RPC's parent lock and atomic shelf clearing.
 Delete keeps `deleteThread` RPC after confirming the named tree. Parent, snooze,
 park, settle, project, and clean stay plugin-owned. Title generation is bb's
-(`threads.experimental_regenerateTitle`); the sidebar owns only the menu item and
-automatic recovery of untitled threads. Do not add a sidebar title generator.
+(`threads.experimental_regenerateTitle`); the sidebar tracks edits, protection and history, accepts agent refinements and
+recovers untitled threads. Do not add a sidebar title generator.
 Do not adopt the SDK's thread menu components for this sidebar.
 
 The sidebar RPC contract and its schemas live in shared `src/contract.ts` as
@@ -139,6 +139,8 @@ Wired tests deliver invalidations through `flush()`; app tests use
 ## Server modules
 
 - `server-context`: SDK/database context and handler types.
+- `server-titles`: title history, per-thread writes and protection.
+- `server-title-agent`: current-thread tool and sidebar title CLI.
 - `server-settings`: settings reads, writes, and legacy import.
 - `server-lifecycle`: lifecycle rows, shelves, ancestor wakes, inbox order,
   thread loading, and locks for pin/parent changes.

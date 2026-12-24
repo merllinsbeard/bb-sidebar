@@ -229,12 +229,16 @@ describe("ThreadInbox", () => {
       expect(screen.getByRole("link", { name: `Open ${targetId} thread: ${title}` })).toBeDefined();
       expect(rendered.sdkCalls.slice(sdkCallsBefore)).toEqual([]);
 
+      expect(rendered.rpcCalls.some(({ method }) => method === "changeTitle")).toBe(false);
       input = await startRename();
       fireEvent.change(input, { target: { value: "Renamed child" } });
       fireEvent.keyDown(input, { key: "Enter" });
       await waitFor(() =>
-        expect(rendered.sdkCalls.slice(sdkCallsBefore)).toEqual([
-          { method: "threads.update", args: [{ threadId: targetId, title: "Renamed child" }] },
+        expect(rendered.rpcCalls.filter(({ method }) => method === "changeTitle")).toEqual([
+          {
+            method: "changeTitle",
+            input: { threadId: targetId, title: "Renamed child", action: "manual", expectedTitle: title },
+          },
         ]),
       );
       expect(rendered.navigateCalls).toEqual([]);

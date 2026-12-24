@@ -101,7 +101,7 @@ describe("side chats", () => {
       thread: projectThread({ id: "main" }) as never,
       lastAssistantText: null,
     });
-    expect(harness.inspection.experimental_rpcInvalidations.length).toBe(before);
+    expect(harness.inspection.experimental_rpcInvalidations.slice(before).flat()).not.toContain(SIDE_CHATS_TAG);
     await harness.behavior.emitThreadEvent("thread.idle", {
       thread: sideChat({ id: "answered" }) as never,
       lastAssistantText: null,

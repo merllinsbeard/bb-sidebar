@@ -11,6 +11,7 @@ import type { createServerSettleCleanup } from "./server-settle-cleanup";
 import type { createPortDiscovery } from "./port-discovery";
 import { autoArchiveSettingsChanged } from "./server-auto-archive";
 import type { createThreadPullRequests } from "./thread-pull-requests";
+import type { createServerTitles } from "./server-titles";
 import type { createTitleRegenerator } from "./regenerate-title";
 import { SIDEBAR_SETTINGS_CHANNEL } from "./contract";
 import { INBOX_ORDER_TAG, SIDEBAR_SETTINGS_TAG } from "./rpc-tags";
@@ -29,6 +30,7 @@ export function createServerHandlers(
   threadPullRequests: ReturnType<typeof createThreadPullRequests>,
   regenerateTitle: ReturnType<typeof createTitleRegenerator>,
   modules: {
+    titles: ReturnType<typeof createServerTitles>;
     icons: ReturnType<typeof createServerProjectIcons>;
     colors: ReturnType<typeof createServerProjectColors>;
     projects: ReturnType<typeof createServerProjectManagement>;
@@ -142,7 +144,9 @@ export function createServerHandlers(
       await ctx.bb.sdk.threads.delete({ threadId, childThreadsConfirmed });
       return { ok: true };
     },
-    regenerateTitle: ({ threadId }) => regenerateTitle(threadId),
+    changeTitle: modules.titles.changeTitle,
+    getTitleIndex: modules.titles.getTitleIndex,
+    regenerateTitle: ({ threadId, expectedTitle }) => regenerateTitle(threadId, { expectedTitle }),
     async getSidebarSettings() {
       return readSidebarSettings();
     },
@@ -277,6 +281,8 @@ export function createServerHandlers(
     | "getThreadExecutionDetails"
     | "setThreadParent"
     | "deleteThread"
+    | "changeTitle"
+    | "getTitleIndex"
     | "regenerateTitle"
     | "getSidebarSettings"
     | "updateSidebarSettings"

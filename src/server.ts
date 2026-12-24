@@ -1,3 +1,6 @@
+import { registerTitleAgent } from "./server-title-agent";
+import { createServerTitles, TITLE_MIGRATION } from "./server-titles";
+import { resolveRowShelf } from "./lifecycle";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { ServerContext } from "./server-context";
 import { bbSidebarRpcContract } from "./contract";
@@ -120,6 +123,7 @@ const migrations = [
   AUTO_ARCHIVE_MIGRATION,
   AUTO_ARCHIVE_RULE_MIGRATION,
   AUTO_SECTION_MIGRATION,
+  TITLE_MIGRATION,
 ];
 
 export default async function plugin(bb: BbPluginApi) {
@@ -130,14 +134,35 @@ export default async function plugin(bb: BbPluginApi) {
 
   const threadPullRequests = createThreadPullRequests(ctx.bb);
 
-  const regenerateTitle = createTitleRegenerator(ctx.bb);
   ctx.bb.storage.migrate(ctx.db, migrations);
-  createAutoTitleRecovery(ctx.bb, regenerateTitle);
+  const titles = createServerTitles(ctx);
+  const regenerateTitle = createTitleRegenerator(ctx.bb, titles.noteGenerated);
+  const titleCommand = registerTitleAgent(ctx, titles, regenerateTitle);
   const settings = await createServerSettings(ctx);
   const icons = createServerProjectIcons(ctx);
   const colors = createServerProjectColors(ctx);
   const projects = createServerProjectManagement(ctx, icons);
   const lifecycle = createServerLifecycle(ctx);
+  createAutoTitleRecovery(ctx.bb, regenerateTitle, async (id) => {
+    const row = lifecycle.readOne(id);
+    if (row?.settledAt == null) return false;
+    const thread = await lifecycle.loadPolicyThread(id);
+    return (
+      !thread ||
+      resolveRowShelf(row, lifecycle.threadSignals(thread), Date.now(), thread.pinnedAt !== null) === "settled"
+    );
+  });
+  for (const event of ["thread.created", "thread.active", "thread.idle"] as const) {
+    ctx.bb.events.on(event, async ({ thread }) => {
+      if (
+        thread.visibility === "visible" &&
+        !thread.parentThreadId &&
+        thread.archivedAt === null &&
+        thread.deletedAt === null
+      )
+        await titles.observe(thread.id, thread.title);
+    });
+  }
   const cleanup = createServerSettleCleanup(ctx, lifecycle, threadPortActions, getOpenPorts);
   const settle = createServerSettleActions(ctx, lifecycle, cleanup);
   const policy = createServerPolicy(ctx, lifecycle, settings, cleanup, threadPortActions);
@@ -151,7 +176,7 @@ export default async function plugin(bb: BbPluginApi) {
     getOpenPorts,
     threadPullRequests,
     regenerateTitle,
-    { icons, colors, projects, settle },
+    { icons, colors, projects, settle, titles },
   );
   const { resolveProjectIcon } = icons;
   const { wakeAncestors, clearSettlingState, clear, settleUnarchivedTree } = lifecycle;
@@ -194,7 +219,7 @@ export default async function plugin(bb: BbPluginApi) {
   const sideChats = createServerSideChats(ctx, lifecycle);
   ctx.bb.rpc.register(bbSidebarRpcContract, { ...handlers, ...rateLimits, ...sideChats });
   ctx.bb.cli.register(
-    createServerCli(lifecycle, handlers, rateLimits.getThreadLimits, autoSection.classifyThreadSection),
+    createServerCli(lifecycle, handlers, rateLimits.getThreadLimits, autoSection.classifyThreadSection, titleCommand),
   );
   // New or resumed child work reopens the ancestor path, keeping its existing
   // sidebar nesting reachable. Siblings retain their own settled state.

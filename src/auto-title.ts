@@ -17,7 +17,11 @@ export const AUTO_TITLE_RECOVERY_MIGRATION = `CREATE TABLE IF NOT EXISTS title_r
  * failure releases the claim so a later thread event can try again; a permanent
  * failure, or the last allowed attempt, keeps it. Failure counts live in memory.
  */
-export function createAutoTitleRecovery(bb: BbPluginApi, regenerateTitle: ReturnType<typeof createTitleRegenerator>) {
+export function createAutoTitleRecovery(
+  bb: BbPluginApi,
+  regenerateTitle: ReturnType<typeof createTitleRegenerator>,
+  settled?: (threadId: string) => Promise<boolean>,
+) {
   const db = bb.storage.database();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const queued = new Set<string>();
@@ -46,6 +50,7 @@ export function createAutoTitleRecovery(bb: BbPluginApi, regenerateTitle: Return
       const thread = await bb.sdk.threads.get({ threadId });
       if (
         disposed ||
+        (settled && (await settled(threadId))) ||
         thread.title !== null ||
         thread.visibility !== "visible" ||
         thread.archivedAt !== null ||

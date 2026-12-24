@@ -1,3 +1,5 @@
+import { useRef, useState } from "react";
+import { ThreadSearch, ThreadSearchButton } from "./ThreadSearch";
 import type { useSidebarThreads } from "./bb-sdk";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ThreadListLoading, ActiveEmptyState, WorkingEmptyState } from "./ThreadInboxEmptyStates";
@@ -39,6 +41,7 @@ interface ShelfThreads {
 
 interface ThreadInboxViewProps {
   shelves: Record<"pinned" | "inbox" | "working" | "inactive" | "snoozed" | "parked" | "settled", ShelfThreads>;
+  scopedThreads: readonly PluginSidebarThread[];
   scope: readonly string[];
   reorderAnnouncement: string;
   attachScrollFadeRef: (node: HTMLDivElement | null) => void;
@@ -67,6 +70,7 @@ interface ThreadInboxViewProps {
 
 export function ThreadInboxView({
   shelves,
+  scopedThreads,
   scope,
   reorderAnnouncement,
   attachScrollFadeRef,
@@ -85,6 +89,8 @@ export function ThreadInboxView({
   sortedVisibleInbox,
   settledLimit,
 }: ThreadInboxViewProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState<string | null>(null);
   const { sections } = useInboxEnvironment();
   const { setExpandedShelves, setActiveSortMode, setSettledLimit } = useInboxActions();
   const { pinned, inbox, working, inactive, snoozed, parked, settled } = shelves;
@@ -98,13 +104,21 @@ export function ThreadInboxView({
     <div data-bb-sidebar-root="" className="flex min-h-0 flex-1 flex-col">
       <DotShortcutRow />
       {/* Project scope is plugin-owned; New thread lives in bb's chrome. */}
-      <ProjectScopeControls scope={scope} status={status} />
+      <ProjectScopeControls
+        scope={scope}
+        status={status}
+        searchButton={<ThreadSearchButton query={query} setQuery={setQuery} trigger={trigger} />}
+      />
+      {query !== null ? (
+        <ThreadSearch threads={scopedThreads} query={query} setQuery={setQuery} trigger={trigger} />
+      ) : null}
 
       <p role="status" aria-live="polite" className="sr-only">
         {reorderAnnouncement}
       </p>
 
       <div
+        hidden={!!query?.trim()}
         data-list-motion-scroller=""
         ref={attachScrollFadeRef}
         className={cn("min-h-0 flex-1 overflow-y-auto px-1.5 pb-2", SCROLL_FADE_CLASS)}

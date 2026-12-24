@@ -60,10 +60,6 @@ type ActiveShelfKind = "pinned" | "inbox";
 /**
  * The sidebar's scrolling list. Manual order is durable; optional views sort
  * the same rows without changing their saved positions.
- *
- * The host owns New thread, and thread search lives in bb's quick palette, so
- * this list ignores the deprecated `searchQuery` prop. It adds the plugin's
- * project scope picker.
  */
 export function ThreadInbox(props: PluginThreadListProps) {
   const snapshot = useSidebarThreads();
@@ -157,6 +153,7 @@ function ThreadInboxContent({
   }, []);
 
   const {
+    scopedThreads,
     activeListThreadId,
     pinnedBase,
     inboxBase,
@@ -475,6 +472,7 @@ function ThreadInboxContent({
           parked: { threads: parked, visibleThreads: visibleParked },
           settled: { threads: settled, visibleThreads: visibleSettled },
         }}
+        scopedThreads={scopedThreads}
         scope={scope}
         reorderAnnouncement={reorderAnnouncement}
         attachScrollFadeRef={attachScrollFadeRef}

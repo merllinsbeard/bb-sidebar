@@ -1,5 +1,6 @@
 import { PluginCliError, cliCommand, defineCli } from "@get-bb/plugin-sdk";
 import type { PluginCliContext } from "@get-bb/plugin-sdk";
+import type { registerTitleAgent } from "./server-title-agent";
 import type { ServerHandlers } from "./server-context";
 import type { ThreadRecoveryState } from "./contract";
 import { limitOf } from "./rate-limit-labels";
@@ -87,6 +88,7 @@ export function createServerCli(
   handlers: CliHandlers,
   threadLimits: ThreadLimits,
   classifyThreadSection: ClassifyThreadSection,
+  titleCommand: ReturnType<typeof registerTitleAgent>,
 ) {
   const { loadPolicyThreads, readOne, threadSignals } = lifecycle;
 
@@ -122,6 +124,25 @@ export function createServerCli(
     name: "sidebar",
     summary: "Snooze, settle, park, pin, and re-parent threads in the BB Sidebar",
     commands: {
+      title: cliCommand({
+        summary: "Show thread metadata, refine a title (respects manual names), or recover a missing name",
+        options: {
+          ...threadOption,
+          title: { type: "string", description: "Propose a short title" },
+          suggestion: { type: "string", description: "Alternative name for Tab completion" },
+          description: { type: "string", description: "Search keywords and summary" },
+          activity: { type: "string", description: "Current stage of work" },
+          recover: { type: "boolean", description: "Ask BB to name an untitled conversation" },
+          json: { type: "boolean", description: "Emit JSON" },
+        },
+        run({ options: { thread, title, suggestion, description, activity, recover } }, ctx) {
+          return act(async () =>
+            JSON.stringify(
+              await titleCommand(targetThread(thread, ctx), { title, suggestion, description, activity, recover }),
+            ),
+          );
+        },
+      }),
       list: cliCommand({
         summary: "List threads with their sidebar shelf",
         options: {

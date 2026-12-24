@@ -1,5 +1,6 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { titleInfoSchema } from "./title-info";
 import { normalizeProjectIconPath } from "./project-icons";
 import {
   CHILD_THREAD_SORT_FIELDS,
@@ -283,8 +284,23 @@ export const bbSidebarRpcContract = defineRpcContract({
     input: threadIdSchema.extend({ childThreadsConfirmed: z.boolean() }).strict(),
     output: z.object({ ok: z.boolean() }),
   },
+  getTitleIndex: {
+    input: z.object({}).strict(),
+    output: z.record(z.string(), titleInfoSchema),
+  },
+  changeTitle: {
+    input: threadIdSchema
+      .extend({
+        action: z.enum(["manual", "undo", "unlock"]),
+        expectedTitle: z.string().nullable(),
+        title: z.string().trim().min(1).optional(),
+      })
+      .strict()
+      .refine(({ action, title }) => (action === "manual") === (title !== undefined)),
+    output: titleInfoSchema,
+  },
   regenerateTitle: {
-    input: threadIdSchema.strict(),
+    input: threadIdSchema.extend({ expectedTitle: z.string().nullable().optional() }).strict(),
     output: z.object({ title: z.string().min(1), changed: z.boolean() }).strict(),
   },
   getProjectColors: {
