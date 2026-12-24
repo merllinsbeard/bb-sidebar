@@ -18,10 +18,16 @@ async function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
   const sdk = harness.inspection.sdk;
   stubThread(sdk);
-  sdk.stub("threads.experimental_regenerateTitle", async () => makeThreadResponse({ title: "Sidebar title service" }));
+  sdk.stub("threads.experimental_regenerateTitle", async () => {
+    stubThread(sdk, { title: "Sidebar title service" });
+    return makeThreadResponse({ title: "Sidebar title service" });
+  });
   await plugin(bb);
   disposers.push(() => harness.lifecycle.dispose());
-  return { sdk, run: () => harness.behavior.callRpc("regenerateTitle", { threadId: "target" }) };
+  return {
+    sdk,
+    run: (expectedTitle?: string) => harness.behavior.callRpc("regenerateTitle", { threadId: "target", expectedTitle }),
+  };
 }
 
 describe("title regeneration", () => {
@@ -31,6 +37,13 @@ describe("title regeneration", () => {
     expect(sdk.callsTo("threads.experimental_regenerateTitle")[0]![0]).toMatchObject({ threadId: "target" });
     expect(sdk.callsTo("threads.update")).toHaveLength(0);
     expect(sdk.callsTo("threads.spawn")).toHaveLength(0);
+  });
+
+  it("refuses a stale menu before BB writes over a rename", async () => {
+    const { sdk, run } = await setup();
+    stubThread(sdk, { title: "Changed in another window" });
+    await expect(run("Original title")).rejects.toThrow("title changed");
+    expect(sdk.callsTo("threads.experimental_regenerateTitle")).toHaveLength(0);
   });
 
   it("reports when bb keeps the current title", async () => {

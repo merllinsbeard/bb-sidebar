@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { TitleInfo } from "./title-info";
 import { renderSlot } from "./test-slot";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings-values";
 import { DEFAULT_SNOOZE_PRESET_CONFIG } from "./lifecycle";
@@ -20,18 +21,126 @@ vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
+const protectedTitle: TitleInfo = {
+  title: "Original title",
+  locked: true,
+  suggestion: "Agent idea",
+  history: ["Last title", "First title"],
+  description: "",
+  activity: "",
+};
+
+function renderProtected(info = protectedTitle, changeTitle = vi.fn(async (_input: unknown) => info)) {
+  renderSlot(inbox, listProps, {
+    sidebarThreads: { status: "ready", threads: [thread({ title: info.title })], projects: [] },
+    rpc: { listLifecycle: () => ({ rows: [] }), getTitleIndex: () => ({ thr_1: info }), changeTitle },
+  });
+  return changeTitle;
+}
+
 describe("row context menu", () => {
+  it.each([
+    { suggestion: "Agent idea", expected: "Agent idea" },
+    { suggestion: null, expected: "Last title" },
+  ])("accepts $expected with Tab in an empty editor and lets the user revise it", async ({ suggestion, expected }) => {
+    const change = renderProtected({ ...protectedTitle, suggestion });
+    await screen.findByTitle("Manual title protected");
+    fireEvent.doubleClick(await screen.findByRole("link", { name: "Original title" }));
+    const input = await screen.findByPlaceholderText(`Tab · ${expected}`);
+    expect(fireEvent.keyDown(input, { key: "Tab" })).toBe(true);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(fireEvent.keyDown(input, { key: "Tab", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(input, { key: "Tab" })).toBe(false);
+    expect(screen.getByDisplayValue(expected)).toBe(input);
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "Edited idea" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    expect(change.mock.calls[0]?.[0]).toEqual({
+      threadId: "thr_1",
+      expectedTitle: "Original title",
+      action: "manual",
+      title: "Edited idea",
+    });
+  });
+
+  it.each([
+    ["Allow automatic titles", "unlock"],
+    ["Undo title change", "undo"],
+  ])("offers %s instead of overwriting a protected title", async (label, action) => {
+    const change = renderProtected();
+    await screen.findByTitle("Manual title protected");
+    fireEvent.contextMenu(screen.getByText("Original title"));
+    const choice = await screen.findByRole("menuitem", { name: label });
+    expect(screen.queryByRole("menuitem", { name: "Regenerate title" })).toBeNull();
+    fireEvent.click(choice);
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    expect(change.mock.calls[0]?.[0]).toEqual({ threadId: "thr_1", expectedTitle: "Original title", action });
+  });
+
+  it("can undo an unlock even when the name stayed the same", async () => {
+    const change = renderProtected({ ...protectedTitle, locked: false, history: ["Original title"] });
+    fireEvent.contextMenu(await screen.findByText("Original title"));
+    const undo = await screen.findByRole("menuitem", { name: "Undo title protection change" });
+    expect(screen.queryByRole("menuitem", { name: "Title history" })).toBeNull();
+    fireEvent.click(undo);
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    expect(change.mock.calls[0]?.[0]).toEqual({ threadId: "thr_1", expectedTitle: "Original title", action: "undo" });
+  });
+
+  it("restores a chosen older name as a protected manual title", async () => {
+    const change = renderProtected();
+    await screen.findByTitle("Manual title protected");
+    fireEvent.contextMenu(await screen.findByText("Original title"));
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Title history" }), { key: "ArrowRight" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "First title" }));
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    expect(change.mock.calls[0]?.[0]).toEqual({
+      threadId: "thr_1",
+      expectedTitle: "Original title",
+      action: "manual",
+      title: "First title",
+    });
+  });
+
+  it("shows a pending manual edit and undoes against the saved title", async () => {
+    const result = deferred<TitleInfo>();
+    const change = renderProtected(
+      protectedTitle,
+      vi.fn((_input: unknown) => result.promise),
+    );
+    await screen.findByTitle("Manual title protected");
+    fireEvent.doubleClick(await screen.findByRole("link", { name: "Original title" }));
+    const input = await screen.findByRole("textbox", { name: "Rename Original title" });
+    fireEvent.change(input, { target: { value: "New title" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(await screen.findByText("New title")).toBeTruthy();
+    result.resolve({ ...protectedTitle, title: "New title", history: ["Original title"] });
+    await waitFor(() =>
+      expect(toastMocks.success).toHaveBeenCalledWith(
+        "Title saved and protected",
+        expect.objectContaining({ action: expect.objectContaining({ label: "Undo" }) }),
+      ),
+    );
+    const options = toastMocks.success.mock.calls.at(-1)?.[1] as { action: { onClick: () => void } };
+    options.action.onClick();
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(2));
+    expect(change.mock.calls[1]?.[0]).toEqual({ threadId: "thr_1", expectedTitle: "New title", action: "undo" });
+  });
+
   it("regenerates from the menu and disables repeated clicks while waiting", async () => {
     const result = deferred<{ title: string; changed: boolean }>();
     const regenerateTitle = vi.fn((_input: unknown) => result.promise);
     renderSlot(inbox, listProps, {
       sidebarThreads: { status: "ready", threads: [thread({ title: "Original title" })], projects: [] },
-      rpc: { listLifecycle: () => ({ rows: [] }), regenerateTitle },
+      rpc: { listLifecycle: () => ({ rows: [] }), getTitleIndex: () => ({}), regenerateTitle },
     });
     fireEvent.contextMenu(await screen.findByText("Original title"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Regenerate title" }));
+    const regenerate = screen.getByRole("menuitem", { name: "Regenerate title" });
+    await waitFor(() => expect(regenerate.getAttribute("aria-disabled")).not.toBe("true"));
+    fireEvent.click(regenerate);
     await waitFor(() => expect(regenerateTitle).toHaveBeenCalledTimes(1));
-    expect(regenerateTitle.mock.calls[0]?.[0]).toEqual({ threadId: "thr_1" });
+    expect(regenerateTitle.mock.calls[0]?.[0]).toEqual({ threadId: "thr_1", expectedTitle: "Original title" });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.getByRole("status", { name: "Generating title" })).toBeTruthy();
     fireEvent.contextMenu(screen.getByText("Original title"));
@@ -49,11 +158,14 @@ describe("row context menu", () => {
       sidebarThreads: { status: "ready", threads: [thread({ title: "Original title" })], projects: [] },
       rpc: {
         listLifecycle: () => ({ rows: [] }),
+        getTitleIndex: () => ({}),
         regenerateTitle: () => ({ title: "Original title", changed: false }),
       },
     });
     fireEvent.contextMenu(await screen.findByText("Original title"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Regenerate title" }));
+    const regenerate = screen.getByRole("menuitem", { name: "Regenerate title" });
+    await waitFor(() => expect(regenerate.getAttribute("aria-disabled")).not.toBe("true"));
+    fireEvent.click(regenerate);
     await waitFor(() =>
       expect(toastMocks.success).toHaveBeenCalledWith("The current title still fits", {
         className: "bb-sidebar-toast",
@@ -66,13 +178,16 @@ describe("row context menu", () => {
       sidebarThreads: { status: "ready", threads: [thread({ title: "Original title" })], projects: [] },
       rpc: {
         listLifecycle: () => ({ rows: [] }),
+        getTitleIndex: () => ({}),
         regenerateTitle: () => {
           throw new Error("Title service unavailable");
         },
       },
     });
     fireEvent.contextMenu(await screen.findByText("Original title"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Regenerate title" }));
+    const regenerate = screen.getByRole("menuitem", { name: "Regenerate title" });
+    await waitFor(() => expect(regenerate.getAttribute("aria-disabled")).not.toBe("true"));
+    fireEvent.click(regenerate);
     await waitFor(() =>
       expect(toastMocks.error).toHaveBeenCalledWith("Could not regenerate title", {
         className: "bb-sidebar-toast",
@@ -102,9 +217,9 @@ describe("row context menu", () => {
     fireEvent.change(input, { target: { value: "Updated title" } });
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() =>
-      expect(rendered.sdkCalls).toContainEqual({
-        method: "threads.update",
-        args: [{ threadId: "thr_rename", title: "Updated title" }],
+      expect(rendered.rpcCalls).toContainEqual({
+        method: "changeTitle",
+        input: { threadId: "thr_rename", title: "Updated title", action: "manual", expectedTitle: "Original title" },
       }),
     );
   });
@@ -119,16 +234,16 @@ describe("row context menu", () => {
     });
     fireEvent.change(input, { target: { value: "Canceled title" } });
     fireEvent.keyDown(input, { key: "Escape" });
-    expect(rendered.sdkCalls.some((call) => call.method === "threads.update")).toBe(false);
+    expect(rendered.rpcCalls.some((call) => call.method === "changeTitle")).toBe(false);
 
     fireEvent.doubleClick(row);
     input = await screen.findByRole("textbox", { name: "Rename Inline title" });
     fireEvent.change(input, { target: { value: "Blurred title" } });
     fireEvent.blur(input);
     await waitFor(() =>
-      expect(rendered.sdkCalls).toContainEqual({
-        method: "threads.update",
-        args: [{ threadId: "thr_inline", title: "Blurred title" }],
+      expect(rendered.rpcCalls).toContainEqual({
+        method: "changeTitle",
+        input: { threadId: "thr_inline", title: "Blurred title", action: "manual", expectedTitle: "Inline title" },
       }),
     );
   });
@@ -145,7 +260,7 @@ describe("row context menu", () => {
     const input = await screen.findByRole("textbox", { name: "Rename Review Other thread" });
     expect((input as HTMLInputElement).value).toBe("Review @thread:thr_other");
     fireEvent.blur(input);
-    expect(rendered.sdkCalls.some((call) => call.method === "threads.update")).toBe(false);
+    expect(rendered.rpcCalls.some((call) => call.method === "changeTitle")).toBe(false);
   });
 
   it("copies the branch and thread ID, and lists Copy thread link first", async () => {

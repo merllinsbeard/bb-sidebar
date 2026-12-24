@@ -34,7 +34,7 @@ describe("structural child pin policy UI", () => {
       const menu = await screen.findByRole("menu", { name: "Thread actions" });
       expect(within(menu).queryByRole("menuitem", { name: "Pin" })).toBeNull();
       expect(within(menu).queryByRole("menuitem", { name: "Unpin" })).toBeNull();
-      expect(rendered.rpcCalls).toHaveLength(0);
+      expect(rendered.rpcCalls.filter(({ method }) => method !== "getTitleIndex")).toHaveLength(0);
     },
   );
 
@@ -65,7 +65,7 @@ describe("structural child pin policy UI", () => {
     await waitFor(() =>
       expect(rendered.sdkCalls).toContainEqual({ method: "threads.unpin", args: [{ threadId: "child" }] }),
     );
-    expect(rendered.rpcCalls).toHaveLength(0);
+    expect(rendered.rpcCalls.filter(({ method }) => method !== "getTitleIndex")).toHaveLength(0);
   });
 
   it("uses the same menu policy for a pinned child row in the sidebar", async () => {
@@ -172,7 +172,8 @@ describe("structural child pin policy UI", () => {
       });
       expect(choice.getAttribute("aria-disabled")).not.toBe("true");
       fireEvent.click(choice);
-      if (parentThreadId === "old") expect(rendered.rpcCalls).toHaveLength(0);
+      if (parentThreadId === "old")
+        expect(rendered.rpcCalls.filter(({ method }) => method !== "getTitleIndex")).toHaveLength(0);
       else
         await waitFor(() =>
           expect(rendered.rpcCalls).toContainEqual({

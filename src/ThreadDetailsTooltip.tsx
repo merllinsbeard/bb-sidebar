@@ -1,4 +1,4 @@
-import { useProviders, useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
+import { useSidebarRead, useProviders, useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
 import { useInboxChildrenByParent } from "./InboxContext";
 import { useCallback, useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { useRpc, useRealtime, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
@@ -125,6 +125,7 @@ export function ThreadDetailsTooltip({
         {threadDisplayTitle(thread)}
       </div>
       <div className="flex flex-col gap-1.5 text-xs leading-4 text-muted-foreground">
+        {visible ? <ThreadTitleDetails threadId={thread.id} /> : null}
         {project ? (
           <div className="flex items-center gap-2">
             <ProjectFavicon src={projectIconUrl(project.id, iconRevision)} name={project.name} />
@@ -297,5 +298,20 @@ function DetailRow({ icon, label, value }: { icon: IconName; label: string; valu
         {value}
       </span>
     </div>
+  );
+}
+
+function ThreadTitleDetails({ threadId }: { threadId: string }) {
+  const info = useSidebarRead("getTitleIndex").data?.[threadId];
+  return (
+    <>
+      {info?.description ? <p className="line-clamp-3 break-words">{info.description}</p> : null}
+      {info?.activity ? (
+        <p className="line-clamp-2 break-words text-popover-foreground" aria-live="polite">
+          <span className="text-muted-foreground">Last activity: </span>
+          {info.activity}
+        </p>
+      ) : null}
+    </>
   );
 }

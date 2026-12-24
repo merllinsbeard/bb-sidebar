@@ -1,4 +1,5 @@
-import { useThreadActions, useSidebarThreads } from "./bb-sdk";
+import { useTitleChange } from "./useTitleChange";
+import { useSidebarRead, useThreadActions, useSidebarThreads } from "./bb-sdk";
 import { useRef, useState, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
@@ -94,6 +95,11 @@ function RowMenuContents({
   const project = projects.find((project) => project.id === thread.projectId);
   const portalScope = usePortalScopeProps();
   const rpc = useRpc<typeof bbSidebarRpcContract>();
+  const titles = useSidebarRead("getTitleIndex");
+  const info = titles.data?.[thread.id];
+  const stale = info && info.title !== thread.title;
+  const history = [...new Set(info?.history)].filter((name) => name !== thread.title);
+  const change = useTitleChange(thread.id, thread.title);
   const regenerating = useTitleGenerating(thread.id);
   const renameAfterClose = useRef(false);
   // Outlives the portaled submenu, which unmounts when a choice closes the menu.
@@ -116,7 +122,7 @@ function RowMenuContents({
   const regenerate = async () => {
     if (!beginTitleGeneration(thread.id)) return;
     try {
-      const { changed } = await rpc.call("regenerateTitle", { threadId: thread.id });
+      const { changed } = await rpc.call("regenerateTitle", { threadId: thread.id, expectedTitle: thread.title });
       toast.success(changed ? "Thread title regenerated" : "The current title still fits");
     } catch (error) {
       toast.error("Could not regenerate title", { description: errorDetail(error) });
@@ -238,9 +244,45 @@ function RowMenuContents({
                   Rename
                 </Item>
               ) : null}
-              <Item disabled={regenerating} onSelect={() => void regenerate()}>
-                {regenerating ? "Regenerating title…" : "Regenerate title"}
-              </Item>
+              {info?.locked ? (
+                <Item disabled={stale} onSelect={() => void change({ action: "unlock" })}>
+                  Allow automatic titles
+                </Item>
+              ) : (
+                <Item
+                  disabled={regenerating || !titles.data || !!titles.error || stale}
+                  onSelect={() => void regenerate()}
+                >
+                  {regenerating ? "Regenerating title…" : "Regenerate title"}
+                </Item>
+              )}
+              {info?.history.length && !stale ? (
+                <Item onSelect={() => void change({ action: "undo" })}>
+                  {info.history[0] === thread.title ? "Undo title protection change" : "Undo title change"}
+                </Item>
+              ) : null}
+              {history.length && !stale ? (
+                <ContextMenu.Sub>
+                  <ContextMenu.SubTrigger className="flex cursor-pointer items-center rounded-md px-2 py-[0.3125rem] text-xs outline-none data-[state=open]:bg-accent data-[highlighted]:bg-accent">
+                    Title history
+                    <Icon name="ChevronRight" className="ml-auto size-4 opacity-60" />
+                  </ContextMenu.SubTrigger>
+                  <ContextMenu.Portal>
+                    <ContextMenu.SubContent
+                      {...portalScope}
+                      aria-label="Title history"
+                      sideOffset={4}
+                      className="z-50 max-h-[var(--radix-context-menu-content-available-height)] min-w-40 max-w-64 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
+                    >
+                      {history.map((title) => (
+                        <Item key={title} title={title} onSelect={() => void change({ action: "manual", title })}>
+                          <span className="truncate">{title}</span>
+                        </Item>
+                      ))}
+                    </ContextMenu.SubContent>
+                  </ContextMenu.Portal>
+                </ContextMenu.Sub>
+              ) : null}
               <Item onSelect={() => void run("read")}>{thread.isUnread ? "Mark read" : "Mark unread"}</Item>
               <Separator />
               <CopySubmenu thread={thread} onCopyLink={() => void run("copyLink")} />

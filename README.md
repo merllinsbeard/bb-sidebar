@@ -26,7 +26,7 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Threads stay where 
 - Workspace port discovery, hover-card details, and optional browser links
 - A Clean button in Settled that previews and closes live terminals and verified thread-owned listening ports, while protecting Active and Working threads
 - Configurable inactive-thread and automatic cleanup rules
-- Native bb navigation, split, rename, archive, and delete flows
+- Native bb navigation, split, archive, and delete flows
 - Project submenu on thread cards for settings, rename, local paths, and removal
 - Regenerate a thread title with bb's title generation and the AI service selected for thread titles
 - Name threads bb left untitled, such as those whose first prompt is shorter than five words, with up to three background attempts
@@ -34,6 +34,22 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Threads stay where 
 Park threads while waiting on someone else. Use **Park thread** in the context menu and **Resume** when ready. Parked threads have no timer and are excluded from automatic cleanup. Opening one leaves it parked; new thread activity brings it back to Active.
 
 Use **Parent** in a thread's context menu to search threads in the same project, choose a parent, or select **None** to remove it. The current parent is checked; the thread itself and its descendants are excluded.
+
+## Thread titles
+
+Double-click a title or choose **Rename**. Clear the field and press Tab to insert a suggestion, then edit it before pressing Enter. Esc cancels. A lock marks a protected name. Choose **Allow automatic titles** to let the agent rename it again. The context menu also offers undo and up to 20 recent title changes.
+
+Use the magnifier by the project picker to search words across titles, previous names, the opening text, project, description, suggestions and activity. Hover over a row for details.
+
+Agents in top-level threads can call `set_thread_title` to refine a name once the goal is clear and update activity separately as work progresses. Existing names of unknown origin and manual edits stay protected. A proposed replacement becomes a suggestion.
+
+```sh
+bb sidebar title --thread ID --json
+bb sidebar title --thread ID --title "Mobile routing" --description "DNS and network profiles" --activity "Checking devices"
+bb sidebar title --thread ID --recover
+```
+
+Recovery asks bb's configured title service to name an untitled thread. Omit `--thread ID` inside the current thread.
 
 ## Install
 

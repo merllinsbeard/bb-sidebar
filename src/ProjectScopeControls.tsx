@@ -6,7 +6,7 @@ import { SectionFilterBar } from "./SectionFilterBar";
 import { projectIconUrl } from "./project-icons";
 import { usePinnedProjects } from "./usePinnedProjects";
 import { cn } from "./lib/utils";
-import { useState, type DragEvent } from "react";
+import { useState, type ReactNode, type DragEvent } from "react";
 
 function dropPlacement(event: DragEvent<HTMLButtonElement>) {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -14,9 +14,11 @@ function dropPlacement(event: DragEvent<HTMLButtonElement>) {
 }
 
 export function ProjectScopeControls({
+  searchButton,
   scope,
   status,
 }: {
+  searchButton: ReactNode;
   scope: readonly string[];
   status: ReturnType<typeof useSidebarThreads>["status"];
 }) {
@@ -35,14 +37,19 @@ export function ProjectScopeControls({
   });
   return (
     <div className="shrink-0 px-2 pb-1">
-      <ProjectScopeSelect
-        scope={scope}
-        projects={projects}
-        projectIconRevision={projectIconRevision}
-        onScopeChange={setScope}
-        pinnedProjects={pinnedProjects}
-        onToggleProjectPin={toggleProjectPin}
-      />
+      <div className="flex items-center">
+        <div className="min-w-0 flex-1">
+          <ProjectScopeSelect
+            scope={scope}
+            projects={projects}
+            projectIconRevision={projectIconRevision}
+            onScopeChange={setScope}
+            pinnedProjects={pinnedProjects}
+            onToggleProjectPin={toggleProjectPin}
+          />
+        </div>
+        {searchButton}
+      </div>
       {shortcuts.length > 0 ? (
         <div role="group" aria-label="Pinned projects" className="flex flex-wrap gap-1 pt-1">
           {shortcuts.map((project) => {

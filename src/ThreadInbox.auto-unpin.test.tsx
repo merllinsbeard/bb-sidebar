@@ -46,7 +46,7 @@ describe("parent auto-unpin menu UX", () => {
     });
     fireEvent.click(choice);
     fireEvent.click(choice);
-    await waitFor(() => expect(rendered.rpcCalls).toHaveLength(1));
+    await waitFor(() => expect(rendered.rpcCalls.filter(({ method }) => method !== "getTitleIndex")).toHaveLength(1));
     await act(async () => pending.resolve({ ok: true, unpinFailed: true }));
     await waitFor(() =>
       expect(toastMocks.error).toHaveBeenCalledExactlyOnceWith("Parent updated, but unpinning could not be confirmed", {
@@ -67,7 +67,7 @@ describe("parent auto-unpin menu UX", () => {
     );
     const input = await screen.findByRole("textbox", { name: "Search parent threads" });
     fireEvent.click(within(input.closest<HTMLElement>('[role="menu"]')!).getByRole("menuitemradio", { name: "None" }));
-    expect(rendered.rpcCalls).toHaveLength(0);
+    expect(rendered.rpcCalls.filter(({ method }) => method !== "getTitleIndex")).toHaveLength(0);
     expect(toastMocks.success).not.toHaveBeenCalled();
     expect(toastMocks.error).not.toHaveBeenCalled();
   });
