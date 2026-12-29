@@ -90,11 +90,12 @@ const InboxThread = memo(function InboxThread({
           href={thread.href}
           data-sidebar-thread-id={thread.id}
           data-sidebar-thread-shortcut-target=""
-          className="flex items-center px-2 min-h-[var(--bb-sidebar-row-height,28px)] max-md:pointer-coarse:min-h-[var(--bb-sidebar-row-height-coarse,36px)] text-sidebar-foreground"
+          style={{ alignContent: "center" }}
+          className="block truncate px-2 min-h-[var(--bb-sidebar-row-height,28px)] max-md:pointer-coarse:min-h-[var(--bb-sidebar-row-height-coarse,36px)] text-sidebar-foreground"
           onClick={onNavigate}
           draggable={false}
         >
-          <span className="truncate">{threadDisplayTitle(thread)}</span>
+          {threadDisplayTitle(thread)}
         </a>
       </li>
     );
