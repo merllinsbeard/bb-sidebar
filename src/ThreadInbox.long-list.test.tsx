@@ -71,3 +71,16 @@ it("keeps the last active card when selection moves on", async () => {
   view.rerender(<Inbox {...listProps} activeThreadId="thr_49" />);
   expect(card()).toBeTruthy();
 });
+
+it("waits for the end of a touch even if scrolling cancels its pointer", async () => {
+  const viewport = stubIntersectionObservers();
+  render(rows());
+  const link = (await screen.findByText("Work 48")).closest("a")!;
+  fireEvent.pointerDown(link);
+  fireEvent.touchStart(link);
+  act(() => viewport.notify(link, true));
+  fireEvent.pointerCancel(link);
+  expect(link.isConnected).toBe(true);
+  fireEvent.touchCancel(link);
+  expect(link.isConnected).toBe(false);
+});

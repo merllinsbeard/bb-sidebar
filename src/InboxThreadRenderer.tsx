@@ -127,7 +127,7 @@ const InboxThread = memo(function InboxThread({
             paddingInlineStart: "2rem",
             paddingBlock: multiline ? (children.length ? "0.25rem 1.625rem" : "0.25rem 1.375rem") : undefined,
           }}
-          className="bb-thread-title block truncate text-sm leading-5 max-md:pointer-coarse:text-base px-2 min-h-[var(--bb-sidebar-row-height,28px)] max-md:pointer-coarse:min-h-[var(--bb-sidebar-row-height-coarse,36px)] text-sidebar-foreground"
+          className="bb-thread-title block touch-pan-y truncate text-sm leading-5 max-md:pointer-coarse:text-base px-2 min-h-[var(--bb-sidebar-row-height,28px)] max-md:pointer-coarse:min-h-[var(--bb-sidebar-row-height-coarse,36px)] text-sidebar-foreground"
           onClick={onNavigate}
           draggable={false}
         >
