@@ -1,3 +1,4 @@
+import "./status-slot.css";
 import {
   useSidebarThreadDraft,
   useSidebarThreadRowStatus,
@@ -55,12 +56,12 @@ export function limitSlotClass(part: "slot" | "actions", showParkActions: boolea
   if (part === "actions") {
     return holdParkActions
       ? "relative ml-1.5"
-      : "group-hover/card:relative group-hover/card:ml-1.5 group-has-[:focus-visible]/status-slot:relative group-has-[:focus-visible]/status-slot:ml-1.5 [@media(hover:none)]:ml-1.5";
+      : "group-hover/card:relative group-hover/card:ml-1.5 bb-sidebar-limit-actions [@media(hover:none)]:ml-1.5";
   }
   return cn(
     "[&_[data-limit-control]]:static [&_[role=status]]:right-0",
     showParkActions &&
-      "group-hover/card:[&_[role=status]]:absolute has-[:focus-visible]:[&_[role=status]]:absolute has-[:focus-visible]:[&_[role=status]]:opacity-0 [@media(hover:none)]:[&_[role=status]]:absolute",
+      "group-hover/card:[&_[role=status]]:absolute bb-sidebar-limit-slot [@media(hover:none)]:[&_[role=status]]:absolute",
     holdParkActions && "[&_[role=status]]:absolute",
   );
 }

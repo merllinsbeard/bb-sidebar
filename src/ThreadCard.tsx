@@ -419,7 +419,7 @@ export function ThreadCard({
                   <span
                     className={cn(
                       STATUS_SLOT_CLASS,
-                      "group/status-slot pointer-events-auto relative h-5",
+                      "group/status-slot bb-sidebar-status-slot pointer-events-auto relative h-5",
                       showParkActions && "[@media(hover:none)]:w-auto [@media(hover:none)]:gap-1.5",
                       limit || !showParkActions ? "w-auto min-w-20" : "w-auto min-w-0",
                       limit && limitSlotClass("slot", showParkActions, holdParkActions),
@@ -436,7 +436,7 @@ export function ThreadCard({
                         "flex items-center justify-end gap-0.5 transition-opacity duration-150 ease-out motion-reduce:transition-none",
                         showParkActions &&
                           !limit &&
-                          "[@media(hover:hover)]:group-hover/card:opacity-0 [@media(hover:hover)]:group-has-[:focus-visible]/status-slot:opacity-0 [@media(hover:none)]:static [@media(hover:none)]:opacity-100",
+                          "[@media(hover:hover)]:group-hover/card:opacity-0 bb-sidebar-status-label [@media(hover:none)]:static [@media(hover:none)]:opacity-100",
                         holdParkActions && !limit && "opacity-0 [@media(hover:none)]:opacity-100",
                       )}
                     >
