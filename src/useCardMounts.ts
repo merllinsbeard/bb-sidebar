@@ -49,7 +49,7 @@ function createCardMounts() {
         }
         if (!held) release();
       },
-      { root, rootMargin: "760px 0px" },
+      { root, rootMargin: "550px 0px" },
     );
     observer.observe(link);
     return () => {
