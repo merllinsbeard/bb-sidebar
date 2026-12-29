@@ -1,8 +1,9 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ThreadCard, type ThreadReorderControls } from "./ThreadCard";
-import { memo, useCallback } from "react";
+import { memo, useCallback, useState } from "react";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { sortsActiveByTime, type ActiveSortMode } from "./inbox-layout";
+import { threadDisplayTitle } from "./inbox";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
 
 type ActiveShelfKind = "pinned" | "inbox";
@@ -25,6 +26,7 @@ type ReorderControls = (thread: PluginSidebarThread, shelf: ActiveShelfKind) => 
 // behind this boundary when another shelf expands or collapses.
 const InboxThread = memo(function InboxThread({
   thread,
+  defer,
   shelf,
   reorderable,
   showProject,
@@ -39,6 +41,7 @@ const InboxThread = memo(function InboxThread({
   activeSortMode,
 }: {
   thread: PluginSidebarThread;
+  defer: boolean;
   shelf: ActiveShelfKind;
   reorderable: boolean;
   showProject: boolean;
@@ -54,7 +57,7 @@ const InboxThread = memo(function InboxThread({
 }) {
   const { sidebarSettings, lifecycle, childrenByParentId } = useInboxEnvironment();
   const { activeThreadId } = useInboxActivity();
-  const { setRenamingShelfLocks } = useInboxActions();
+  const { setRenamingShelfLocks, onNavigate } = useInboxActions();
   const settings = sidebarSettings ?? DEFAULT_SIDEBAR_SETTINGS;
   const onRenamingChange = useCallback(
     (editing: boolean) => {
@@ -67,6 +70,35 @@ const InboxThread = memo(function InboxThread({
     },
     [thread.id, renameShelf, setRenamingShelfLocks],
   );
+  const [mounted, setMounted] = useState(!defer);
+  const observe = useCallback((link: HTMLAnchorElement | null) => {
+    if (!link) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setMounted(true);
+      },
+      { root: link.closest("[data-list-motion-scroller]"), rootMargin: "320px 0px" },
+    );
+    observer.observe(link);
+    return () => observer.disconnect();
+  }, []);
+  if (!mounted && defer && !childrenExpanded && !isWoke && !childrenByParentId.has(thread.id)) {
+    return (
+      <li className="list-none" data-thread-row="">
+        <a
+          ref={observe}
+          href={thread.href}
+          data-sidebar-thread-id={thread.id}
+          data-sidebar-thread-shortcut-target=""
+          className="flex items-center px-2 min-h-[var(--bb-sidebar-row-height,28px)] max-md:pointer-coarse:min-h-[var(--bb-sidebar-row-height-coarse,36px)] text-sidebar-foreground"
+          onClick={onNavigate}
+          draggable={false}
+        >
+          <span className="truncate">{threadDisplayTitle(thread)}</span>
+        </a>
+      </li>
+    );
+  }
   return (
     <ThreadCard
       thread={thread}
@@ -99,11 +131,15 @@ const InboxThread = memo(function InboxThread({
 });
 
 export function createInboxThreadRenderer({
+  deferRows,
+  activeListThreadId,
   wokeThreadIds,
   expandedChildParentIds,
   threadReorderControls,
   activeSortMode,
 }: {
+  deferRows: boolean;
+  activeListThreadId: string | null;
   wokeThreadIds: ReadonlySet<string>;
   expandedChildParentIds: ReadonlySet<string>;
   threadReorderControls: ReorderControls;
@@ -124,6 +160,7 @@ export function createInboxThreadRenderer({
   ) => (
     <InboxThread
       key={thread.id}
+      defer={deferRows && thread.id !== activeListThreadId && typeof IntersectionObserver === "function"}
       thread={thread}
       shelf={shelf}
       reorderable={reorderable}

@@ -448,6 +448,8 @@ function ThreadInboxContent({
     toggleProjectCollapse,
   });
   const renderActiveThread = createInboxThreadRenderer({
+    deferRows: visibleInbox.length + visiblePinned.length + visibleWorking.length + visibleInactive.length > 40,
+    activeListThreadId,
     wokeThreadIds,
     expandedChildParentIds,
     threadReorderControls,
