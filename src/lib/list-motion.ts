@@ -163,8 +163,14 @@ export function createListAnimationController(enabled = true) {
     register(parent: HTMLElement) {
       const scroller = parent.closest<HTMLElement>("[data-list-motion-scroller]") ?? document.documentElement;
       lists.set(parent, { scroller, positions: read(parent, scroller, origin(scroller), translations()) });
-      observer ??= new MutationObserver(() => {
-        if (holds === 0) schedule(true);
+      observer ??= new MutationObserver((changes) => {
+        if (holds > 0) return;
+        const replacedTitle = changes.some((change) =>
+          Array.from(change.removedNodes).some(
+            (node) => node instanceof HTMLElement && !node.isConnected && node.hasAttribute("data-thread-row"),
+          ),
+        );
+        schedule(!replacedTitle);
       });
       observer.observe(parent, { childList: true });
       resizes ??= typeof ResizeObserver === "function" ? new ResizeObserver(rebaseline) : undefined;

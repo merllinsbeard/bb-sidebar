@@ -1,5 +1,5 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { ThreadCard, type ThreadReorderControls } from "./ThreadCard";
+import { restoreThreadFocus, ThreadCard, type ThreadReorderControls } from "./ThreadCard";
 import { memo, useCallback, useState } from "react";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { sortsActiveByTime, type ActiveSortMode } from "./inbox-layout";
@@ -71,17 +71,23 @@ const InboxThread = memo(function InboxThread({
     [thread.id, renameShelf, setRenamingShelfLocks],
   );
   const [mounted, setMounted] = useState(!defer);
-  const observe = useCallback((link: HTMLAnchorElement | null) => {
-    if (!link) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setMounted(true);
-      },
-      { root: link.closest("[data-list-motion-scroller]"), rootMargin: "320px 0px" },
-    );
-    observer.observe(link);
-    return () => observer.disconnect();
-  }, []);
+  const observe = useCallback(
+    (link: HTMLAnchorElement | null) => {
+      if (!link) return;
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) setMounted(true);
+        },
+        { root: link.closest("[data-list-motion-scroller]"), rootMargin: "320px 0px" },
+      );
+      observer.observe(link);
+      return () => {
+        observer.disconnect();
+        restoreThreadFocus(link, thread.id);
+      };
+    },
+    [thread.id],
+  );
   if (!mounted && defer && !childrenExpanded && !isWoke && !childrenByParentId.has(thread.id)) {
     return (
       <li className="list-none" data-thread-row="">
