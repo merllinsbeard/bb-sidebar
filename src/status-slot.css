@@ -1,0 +1,25 @@
+/* Keep :has() on the slot itself. A descendant selector after it makes
+   Chromium reconsider unrelated rows when the list changes. */
+@layer utilities {
+  .bb-sidebar-status-slot:has(:focus-visible) {
+    --bb-sidebar-keyboard-focus: 1;
+  }
+
+  @container style(--bb-sidebar-keyboard-focus: 1) {
+    .bb-sidebar-status-slot > .bb-sidebar-limit-actions {
+      position: relative;
+      margin-left: calc(var(--spacing) * 1.5);
+    }
+
+    .bb-sidebar-status-slot.bb-sidebar-limit-slot [role="status"] {
+      position: absolute;
+      opacity: 0;
+    }
+
+    @media (hover: hover) {
+      .bb-sidebar-status-slot > .bb-sidebar-status-label {
+        opacity: 0;
+      }
+    }
+  }
+}
