@@ -26,6 +26,11 @@ function createCardMounts() {
       window.clearTimeout(fallback);
       heldAt = root.scrollTop;
       touching = event.type === "touchstart";
+      if (touching) {
+        // If its row leaves the list mid-touch, these reach only the removed target.
+        event.target.addEventListener("touchend", end, { passive: true });
+        event.target.addEventListener("touchcancel", release, { passive: true });
+      }
     }
   }
   function onScroll(event: Event) {

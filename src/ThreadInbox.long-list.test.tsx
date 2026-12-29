@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { inbox, listProps, loadInboxApp, render, stubIntersectionObservers, thread } from "./test-inbox";
 
@@ -118,4 +118,25 @@ it("keeps a touch that stops momentum on its original link until click", async (
   expect(link.isConnected).toBe(true);
   fireEvent.click(link);
   expect(link.isConnected).toBe(false);
+});
+
+it("mounts other cards after the touched row leaves the list", async () => {
+  const viewport = stubIntersectionObservers();
+  let settled: Array<{ threadId: string; settledAt: number; snoozedUntil: null; snoozedAt: null }> = [];
+  const view = renderSlot(inbox, listProps, {
+    sidebarThreads: { status: "ready", threads: rows(), projects: [] },
+    realtimeConnectionState: "connected",
+    rpc: { evaluateAutoSettle: () => ({ changedThreadIds: [] }), listLifecycle: () => ({ rows: settled }) },
+  });
+  const link = (await screen.findByText("Work 48")).closest("a")!;
+  fireEvent.touchStart(link);
+  settled = [{ threadId: "thr_48", settledAt: Date.now(), snoozedUntil: null, snoozedAt: null }];
+  await view.behavior.setRealtimeConnectionState("reconnecting");
+  await view.behavior.setRealtimeConnectionState("connected");
+  await waitFor(() => expect(link.isConnected).toBe(false));
+  // The browser still sends the end of the touch to the removed link, so the document never hears it.
+  fireEvent.touchEnd(link);
+  const next = screen.getByText("Work 49").closest("a")!;
+  act(() => viewport.notify(next, true));
+  await waitFor(() => expect(next.isConnected).toBe(false));
 });
