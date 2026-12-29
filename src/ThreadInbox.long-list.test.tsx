@@ -84,3 +84,38 @@ it("waits for the end of a touch even if scrolling cancels its pointer", async (
   fireEvent.touchCancel(link);
   expect(link.isConnected).toBe(false);
 });
+
+it("mounts pending cards as soon as the touch scrolls the list", async () => {
+  const viewport = stubIntersectionObservers();
+  render(rows());
+  const link = (await screen.findByText("Work 48")).closest("a")!;
+  const scroller = link.closest("[data-list-motion-scroller]")!;
+  scroller.scrollTop = 500;
+  fireEvent.touchStart(link);
+  fireEvent.pointerCancel(link);
+  act(() => viewport.notify(link, true));
+  expect(link.isConnected).toBe(true);
+  scroller.scrollTop -= 12;
+  fireEvent.scroll(scroller);
+  expect(link.isConnected).toBe(false);
+  const next = screen.getByText("Work 49").closest("a")!;
+  act(() => viewport.notify(next, true));
+  expect(next.isConnected).toBe(false);
+});
+
+it("keeps a touch that stops momentum on its original link until click", async () => {
+  const viewport = stubIntersectionObservers();
+  render(rows());
+  const link = (await screen.findByText("Work 48")).closest("a")!;
+  const scroller = link.closest("[data-list-motion-scroller]")!;
+  scroller.scrollTop = 500;
+  fireEvent.touchStart(link);
+  act(() => viewport.notify(link, true));
+  fireEvent.scroll(scroller);
+  scroller.scrollTop += 1;
+  fireEvent.scroll(scroller);
+  fireEvent.touchEnd(link);
+  expect(link.isConnected).toBe(true);
+  fireEvent.click(link);
+  expect(link.isConnected).toBe(false);
+});
