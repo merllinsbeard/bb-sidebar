@@ -10,6 +10,7 @@ function createCardMounts() {
   let heldAt: number | null = null;
   let touching = false;
   let fallback: number | undefined;
+  let listening: AbortSignal | undefined;
 
   function release() {
     window.clearTimeout(fallback);
@@ -26,14 +27,24 @@ function createCardMounts() {
       window.clearTimeout(fallback);
       heldAt = root.scrollTop;
       touching = event.type === "touchstart";
+      if (touching) {
+        // If its row leaves the list mid-touch, these reach only the removed target.
+        for (const name of ["touchend", "touchcancel"]) {
+          event.target.addEventListener(name, end, { passive: true, signal: listening });
+        }
+      }
     }
   }
   function onScroll(event: Event) {
     if (heldAt !== null && root && event.target === root && Math.abs(root.scrollTop - heldAt) >= 5) release();
   }
+  function touchesRow(event: Event) {
+    const touches = (event as Partial<TouchEvent>).touches ?? [];
+    return Array.from(touches).some(({ target }) => target instanceof Node && root?.contains(target));
+  }
   function end(event: Event) {
     if (touching && event.type === "pointerup") return;
-    if (heldAt !== null) {
+    if (heldAt !== null && !touchesRow(event)) {
       window.clearTimeout(fallback);
       fallback = window.setTimeout(release, 400);
     }
@@ -80,6 +91,7 @@ function createCardMounts() {
     },
     listen() {
       const controller = new AbortController();
+      listening = controller.signal;
       const options = { signal: controller.signal, capture: true, passive: true };
       for (const name of ["pointerdown", "touchstart"]) document.addEventListener(name, start, options);
       for (const name of ["pointerup", "touchend"]) document.addEventListener(name, end, options);

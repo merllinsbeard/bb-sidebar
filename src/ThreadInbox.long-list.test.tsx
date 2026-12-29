@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { inbox, listProps, loadInboxApp, render, stubIntersectionObservers, thread } from "./test-inbox";
 
@@ -118,4 +118,60 @@ it("keeps a touch that stops momentum on its original link until click", async (
   expect(link.isConnected).toBe(true);
   fireEvent.click(link);
   expect(link.isConnected).toBe(false);
+});
+
+async function touchedList() {
+  const viewport = stubIntersectionObservers();
+  let settled: Array<{ threadId: string; settledAt: number; snoozedUntil: null; snoozedAt: null }> = [];
+  const view = renderSlot(inbox, listProps, {
+    sidebarThreads: { status: "ready", threads: rows(), projects: [] },
+    realtimeConnectionState: "connected",
+    rpc: { evaluateAutoSettle: () => ({ changedThreadIds: [] }), listLifecycle: () => ({ rows: settled }) },
+  });
+  const removed = (await screen.findByText("Work 48")).closest("a")!;
+  const kept = screen.getByText("Work 49").closest("a")!;
+  async function settle() {
+    settled = [{ threadId: "thr_48", settledAt: Date.now(), snoozedUntil: null, snoozedAt: null }];
+    await view.behavior.setRealtimeConnectionState("reconnecting");
+    await view.behavior.setRealtimeConnectionState("connected");
+    await waitFor(() => expect(removed.isConnected).toBe(false));
+  }
+  return { viewport, view, removed, kept, settle };
+}
+const touch = (target: Element) => ({ target }) as unknown as Touch;
+const pause = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 500)));
+
+it.each(["touchEnd", "touchCancel"] as const)("mounts other cards after a removed row gets %s", async (finish) => {
+  const { viewport, removed, kept, settle } = await touchedList();
+  fireEvent.touchStart(removed);
+  await settle();
+  // The browser still sends this to the removed link, so the document never hears it.
+  fireEvent[finish](removed);
+  act(() => viewport.notify(kept, true));
+  await waitFor(() => expect(kept.isConnected).toBe(false));
+});
+
+it.each(["first", "second"])(
+  "keeps the row under one finger when the %s finger leaves a removed row",
+  async (order) => {
+    const { viewport, removed, kept, settle } = await touchedList();
+    for (const link of order === "first" ? [removed, kept] : [kept, removed]) fireEvent.touchStart(link);
+    await settle();
+    act(() => viewport.notify(kept, true));
+    fireEvent.touchEnd(removed, { touches: [touch(kept)] });
+    await pause();
+    expect(kept.isConnected).toBe(true);
+    fireEvent.touchEnd(kept, { touches: [] });
+    await waitFor(() => expect(kept.isConnected).toBe(false));
+  },
+);
+
+it("ignores a touch that ends after the list unmounts", async () => {
+  const { view, removed } = await touchedList();
+  fireEvent.touchStart(removed);
+  view.lifecycle.unmount();
+  const timers = vi.spyOn(window, "setTimeout");
+  fireEvent.touchEnd(removed);
+  expect(timers).not.toHaveBeenCalled();
+  timers.mockRestore();
 });
