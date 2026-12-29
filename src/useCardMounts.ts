@@ -52,7 +52,7 @@ function createCardMounts() {
         }
         if (heldAt === null) release();
       },
-      { root, rootMargin: "550px 0px" },
+      { root, rootMargin: "1100px 0px" },
     );
     observer.observe(link);
     return () => {
