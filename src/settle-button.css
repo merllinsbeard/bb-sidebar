@@ -1,8 +1,9 @@
 /*
- * Settle. While hovered the check lifts and tilts and three sparkles spring
- * in and shimmer. A click pops the check, throws the sparkles off, sweeps the
- * row green from the button, passes a glint across it and dims the text; the
- * card holds the settle itself until the sweep is done (SETTLE_SWEEP_MS).
+ * Settle. While a mouse hovers it the check lifts and tilts and three sparkles
+ * spring in and shimmer; a touch screen skips that, since a tap would leave the
+ * hover on. A click pops the check, throws the sparkles off, sweeps the row
+ * green from the button, passes a glint across it and dims the text; the card
+ * holds the settle itself until the sweep is done (SETTLE_SWEEP_MS).
  */
 
 .bb-sidebar-settle {
@@ -16,11 +17,23 @@
     box-shadow 220ms ease-out;
 }
 
-.bb-sidebar-settle:is(:hover, :focus-visible, [data-settling]) .bb-sidebar-settle-art {
-  background: color-mix(in oklab, var(--bb-sidebar-settle-accent) 14%, transparent);
-  box-shadow:
+.bb-sidebar-settle {
+  --bb-sidebar-settle-lit: color-mix(in oklab, var(--bb-sidebar-settle-accent) 14%, transparent);
+  --bb-sidebar-settle-glow:
     0 0 0 3px color-mix(in oklab, var(--bb-sidebar-settle-accent) 7%, transparent),
     0 3px 8px -3px color-mix(in oklab, var(--bb-sidebar-settle-accent) 55%, transparent);
+}
+
+.bb-sidebar-settle:is(:focus-visible, [data-settling]) .bb-sidebar-settle-art {
+  background: var(--bb-sidebar-settle-lit);
+  box-shadow: var(--bb-sidebar-settle-glow);
+}
+
+@media (hover: hover) {
+  .bb-sidebar-settle:hover .bb-sidebar-settle-art {
+    background: var(--bb-sidebar-settle-lit);
+    box-shadow: var(--bb-sidebar-settle-glow);
+  }
 }
 
 .bb-sidebar-settle-stars {
@@ -69,8 +82,10 @@
   --star-y: 7px;
 }
 
-.bb-sidebar-settle:is(:hover, :focus-visible) .bb-sidebar-settle-star {
-  opacity: 0.85;
+@media (hover: hover) {
+  .bb-sidebar-settle:is(:hover, :focus-visible) .bb-sidebar-settle-star {
+    opacity: 0.85;
+  }
 }
 
 .bb-sidebar-settle-sweep {
@@ -119,6 +134,22 @@
   animation: bb-sidebar-settle-fade 140ms 40ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bb-sidebar-settle:is(:hover, :focus-visible) .bb-sidebar-settle-art {
+    transform: translateY(-1px);
+  }
+
+  .bb-sidebar-settle:is(:hover, :focus-visible) .bb-sidebar-settle-check {
+    transform: rotate(-10deg) scale(1.1);
+  }
+
+  .bb-sidebar-settle:is(:hover, :focus-visible) .bb-sidebar-settle-star {
+    animation:
+      bb-sidebar-settle-star-in 480ms var(--star-delay) var(--bb-sidebar-settle-spring) both,
+      bb-sidebar-settle-star-shimmer 1800ms calc(480ms + var(--star-delay)) ease-in-out infinite;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .bb-sidebar-settle-art {
     transition:
@@ -127,7 +158,7 @@
       box-shadow 220ms ease-out;
   }
 
-  .bb-sidebar-settle:is(:hover, :focus-visible, [data-settling]) .bb-sidebar-settle-art {
+  .bb-sidebar-settle[data-settling] .bb-sidebar-settle-art {
     transform: translateY(-1px);
   }
 
@@ -139,16 +170,6 @@
 
   .bb-sidebar-settle-check {
     transition: transform 420ms var(--bb-sidebar-settle-spring);
-  }
-
-  .bb-sidebar-settle:is(:hover, :focus-visible) .bb-sidebar-settle-check {
-    transform: rotate(-10deg) scale(1.1);
-  }
-
-  .bb-sidebar-settle:is(:hover, :focus-visible) .bb-sidebar-settle-star {
-    animation:
-      bb-sidebar-settle-star-in 480ms var(--star-delay) var(--bb-sidebar-settle-spring) both,
-      bb-sidebar-settle-star-shimmer 1800ms calc(480ms + var(--star-delay)) ease-in-out infinite;
   }
 
   .bb-sidebar-settle[data-settling] .bb-sidebar-settle-check {
