@@ -1,8 +1,10 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { restoreThreadFocus, ThreadCard, type ThreadReorderControls } from "./ThreadCard";
-import { memo, useCallback, useState } from "react";
+import { ThreadCard, type ThreadReorderControls } from "./ThreadCard";
+import { memo, useCallback, useSyncExternalStore, useLayoutEffect } from "react";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { sortsActiveByTime, type ActiveSortMode } from "./inbox-layout";
+import type { useCardMounts } from "./useCardMounts";
+import { describeRowMetadata } from "./ThreadMetadata";
 import { threadDisplayTitle } from "./inbox";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
 
@@ -27,6 +29,7 @@ type ReorderControls = (thread: PluginSidebarThread, shelf: ActiveShelfKind) => 
 const InboxThread = memo(function InboxThread({
   thread,
   defer,
+  mounts,
   shelf,
   reorderable,
   showProject,
@@ -42,6 +45,7 @@ const InboxThread = memo(function InboxThread({
 }: {
   thread: PluginSidebarThread;
   defer: boolean;
+  mounts: ReturnType<typeof useCardMounts>;
   shelf: ActiveShelfKind;
   reorderable: boolean;
   showProject: boolean;
@@ -55,7 +59,15 @@ const InboxThread = memo(function InboxThread({
   threadReorderControls: ReorderControls;
   activeSortMode: ActiveSortMode;
 }) {
-  const { sidebarSettings, lifecycle, childrenByParentId } = useInboxEnvironment();
+  const {
+    sidebarSettings,
+    lifecycle,
+    childrenByParentId,
+    projectNameById,
+    personalProjectIds,
+    sectionById,
+    hasMultipleHosts,
+  } = useInboxEnvironment();
   const { activeThreadId } = useInboxActivity();
   const { setRenamingShelfLocks, onNavigate } = useInboxActions();
   const settings = sidebarSettings ?? DEFAULT_SIDEBAR_SETTINGS;
@@ -70,34 +82,42 @@ const InboxThread = memo(function InboxThread({
     },
     [thread.id, renameShelf, setRenamingShelfLocks],
   );
-  const [mounted, setMounted] = useState(!defer);
-  const observe = useCallback(
-    (link: HTMLAnchorElement | null) => {
-      if (!link) return;
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) setMounted(true);
-        },
-        { root: link.closest("[data-list-motion-scroller]"), rootMargin: "320px 0px" },
-      );
-      observer.observe(link);
-      return () => {
-        observer.disconnect();
-        restoreThreadFocus(link, thread.id);
-      };
-    },
-    [thread.id],
+  const mounted = useSyncExternalStore(
+    useCallback((notify) => mounts.subscribe(thread.id, notify), [mounts, thread.id]),
+    () => mounts.shown.has(thread.id),
   );
-  if (!mounted && defer && !childrenExpanded && !isWoke && !childrenByParentId.has(thread.id)) {
+  const full = mounted || !defer || childrenExpanded || isWoke || childrenByParentId.has(thread.id);
+  useLayoutEffect(() => {
+    if (full) mounts.shown.add(thread.id);
+  }, [mounts, thread.id, full]);
+  if (!full) {
+    const multiline =
+      settings.threadDisplay !== "compact-all" &&
+      describeRowMetadata({
+        thread,
+        showProject,
+        isPersonalProject: personalProjectIds.has(thread.projectId),
+        projectName: projectNameById.get(thread.projectId) ?? null,
+        hasSection: !!(showSection && thread.sectionId && sectionById.has(thread.sectionId)),
+        showEnvironment,
+        hasMultipleHosts,
+        childCount: 0,
+        hasOpenPorts: false,
+        hasPullRequest: false,
+      }).hasAny;
     return (
-      <li className="list-none" data-thread-row="">
+      <li className="list-none" data-thread-row="" data-parent-card="">
         <a
-          ref={observe}
+          ref={mounts.observe}
           href={thread.href}
           data-sidebar-thread-id={thread.id}
           data-sidebar-thread-shortcut-target=""
-          style={{ alignContent: "center" }}
-          className="block truncate px-2 min-h-[var(--bb-sidebar-row-height,28px)] max-md:pointer-coarse:min-h-[var(--bb-sidebar-row-height-coarse,36px)] text-sidebar-foreground"
+          style={{
+            alignContent: "center",
+            paddingInlineStart: "2rem",
+            paddingBlock: multiline ? "0.25rem 1.375rem" : undefined,
+          }}
+          className="bb-thread-title block truncate text-sm leading-5 max-md:pointer-coarse:text-base px-2 min-h-[var(--bb-sidebar-row-height,28px)] max-md:pointer-coarse:min-h-[var(--bb-sidebar-row-height-coarse,36px)] text-sidebar-foreground"
           onClick={onNavigate}
           draggable={false}
         >
@@ -139,6 +159,7 @@ const InboxThread = memo(function InboxThread({
 
 export function createInboxThreadRenderer({
   deferRows,
+  mounts,
   activeListThreadId,
   wokeThreadIds,
   expandedChildParentIds,
@@ -146,6 +167,7 @@ export function createInboxThreadRenderer({
   activeSortMode,
 }: {
   deferRows: boolean;
+  mounts: ReturnType<typeof useCardMounts>;
   activeListThreadId: string | null;
   wokeThreadIds: ReadonlySet<string>;
   expandedChildParentIds: ReadonlySet<string>;
@@ -167,6 +189,7 @@ export function createInboxThreadRenderer({
   ) => (
     <InboxThread
       key={thread.id}
+      mounts={mounts}
       defer={deferRows && thread.id !== activeListThreadId && typeof IntersectionObserver === "function"}
       thread={thread}
       shelf={shelf}

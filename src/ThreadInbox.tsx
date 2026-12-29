@@ -22,6 +22,7 @@ import {
 import type { ThreadReorderControls } from "./ThreadCard";
 import { InboxProvider, useInboxContextValues } from "./InboxContext";
 import { RateLimitsProvider } from "./RateLimits";
+import { useCardMounts } from "./useCardMounts";
 import { createInboxThreadRenderer } from "./InboxThreadRenderer";
 import { childThreadsByParent, collapsedChildThreads } from "./ChildThreadList";
 import { useChildThreadDisplayValue } from "./ChildThreadDisplay";
@@ -448,6 +449,7 @@ function ThreadInboxContent({
     toggleProjectCollapse,
   });
   const renderActiveThread = createInboxThreadRenderer({
+    mounts: useCardMounts(),
     deferRows: visibleInbox.length + visiblePinned.length + visibleWorking.length + visibleInactive.length > 40,
     activeListThreadId,
     wokeThreadIds,
