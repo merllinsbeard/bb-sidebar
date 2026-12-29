@@ -539,7 +539,6 @@ export function restoreThreadFocus(row: HTMLElement | null, threadId: string) {
   const sidebar = row.closest<HTMLElement>("[data-bb-sidebar-root]");
   const childId = focused.getAttribute("data-child-thread-id");
   const control = focused.getAttribute("data-thread-control");
-  // Moving a row between shelf trees unmounts its focused control.
   queueMicrotask(() => {
     if (!sidebar?.isConnected || document.activeElement !== document.body) return;
     const replacement = [...sidebar.querySelectorAll<HTMLAnchorElement>("a[data-sidebar-thread-id]")].find(
