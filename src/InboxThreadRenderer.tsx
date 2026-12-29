@@ -5,6 +5,8 @@ import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxC
 import { sortsActiveByTime, type ActiveSortMode } from "./inbox-layout";
 import type { useCardMounts } from "./useCardMounts";
 import { describeRowMetadata } from "./ThreadMetadata";
+import { isWorkingTree } from "./working-tree";
+import { useWorkingForDisplay } from "./StatusSlot";
 import { threadDisplayTitle } from "./inbox";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
 
@@ -86,13 +88,21 @@ const InboxThread = memo(function InboxThread({
     useCallback((notify) => mounts.subscribe(thread.id, notify), [mounts, thread.id]),
     () => mounts.shown.has(thread.id),
   );
-  const full = mounted || !defer || childrenExpanded || isWoke || childrenByParentId.has(thread.id);
+  const children = childrenByParentId.get(thread.id) ?? NO_CHILDREN;
+  const working = useWorkingForDisplay();
+  const compactAlways =
+    settings.threadDisplay === "compact-all" &&
+    !(shelf === "pinned" && settings.keepPinnedThreadsFull) &&
+    !(isWoke && settings.keepWokeThreadsFull);
+  const compactWhenWorking = compact || settings.threadDisplay === "compact-working";
+  const full = mounted || !defer || childrenExpanded || isWoke;
   useLayoutEffect(() => {
     if (full) mounts.shown.add(thread.id);
   }, [mounts, thread.id, full]);
   if (!full) {
     const multiline =
-      settings.threadDisplay !== "compact-all" &&
+      !compactAlways &&
+      !(compactWhenWorking && isWorkingTree(thread, children, childrenByParentId, working)) &&
       describeRowMetadata({
         thread,
         showProject,
@@ -101,7 +111,7 @@ const InboxThread = memo(function InboxThread({
         hasSection: !!(showSection && thread.sectionId && sectionById.has(thread.sectionId)),
         showEnvironment,
         hasMultipleHosts,
-        childCount: 0,
+        childCount: children.length,
         hasOpenPorts: false,
         hasPullRequest: false,
       }).hasAny;
@@ -115,7 +125,7 @@ const InboxThread = memo(function InboxThread({
           style={{
             alignContent: "center",
             paddingInlineStart: "2rem",
-            paddingBlock: multiline ? "0.25rem 1.375rem" : undefined,
+            paddingBlock: multiline ? (children.length ? "0.25rem 1.625rem" : "0.25rem 1.375rem") : undefined,
           }}
           className="bb-thread-title block truncate text-sm leading-5 max-md:pointer-coarse:text-base px-2 min-h-[var(--bb-sidebar-row-height,28px)] max-md:pointer-coarse:min-h-[var(--bb-sidebar-row-height-coarse,36px)] text-sidebar-foreground"
           onClick={onNavigate}
@@ -137,7 +147,7 @@ const InboxThread = memo(function InboxThread({
       isWoke={isWoke}
       canPark={lifecycle.canPark(thread)}
       onRenamingChange={onRenamingChange}
-      childThreads={childrenByParentId.get(thread.id) ?? NO_CHILDREN}
+      childThreads={children}
       childrenExpanded={childrenExpanded}
       showRunningChildrenWhenCollapsed={showChildAttention && settings.showRunningChildrenWhenCollapsed}
       reorder={
@@ -147,18 +157,15 @@ const InboxThread = memo(function InboxThread({
           ? undefined
           : threadReorderControls(thread, shelf)
       }
-      compactWhenWorking={compact || settings.threadDisplay === "compact-working"}
-      compactAlways={
-        settings.threadDisplay === "compact-all" &&
-        !(shelf === "pinned" && settings.keepPinnedThreadsFull) &&
-        !(isWoke && settings.keepWokeThreadsFull)
-      }
+      compactWhenWorking={compactWhenWorking}
+      compactAlways={compactAlways}
     />
   );
 });
 
 export function createInboxThreadRenderer({
   deferRows,
+  attentionParentIds,
   mounts,
   activeListThreadId,
   wokeThreadIds,
@@ -167,6 +174,7 @@ export function createInboxThreadRenderer({
   activeSortMode,
 }: {
   deferRows: boolean;
+  attentionParentIds: ReadonlySet<string>;
   mounts: ReturnType<typeof useCardMounts>;
   activeListThreadId: string | null;
   wokeThreadIds: ReadonlySet<string>;
@@ -190,7 +198,12 @@ export function createInboxThreadRenderer({
     <InboxThread
       key={thread.id}
       mounts={mounts}
-      defer={deferRows && thread.id !== activeListThreadId && typeof IntersectionObserver === "function"}
+      defer={
+        deferRows &&
+        !attentionParentIds.has(thread.id) &&
+        thread.id !== activeListThreadId &&
+        typeof IntersectionObserver === "function"
+      }
       thread={thread}
       shelf={shelf}
       reorderable={reorderable}

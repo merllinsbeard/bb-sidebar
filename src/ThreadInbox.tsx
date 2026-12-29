@@ -450,6 +450,7 @@ function ThreadInboxContent({
   });
   const renderActiveThread = createInboxThreadRenderer({
     mounts: useCardMounts(),
+    attentionParentIds,
     deferRows: visibleInbox.length + visiblePinned.length + visibleWorking.length + visibleInactive.length > 40,
     activeListThreadId,
     wokeThreadIds,
@@ -457,7 +458,6 @@ function ThreadInboxContent({
     threadReorderControls,
     activeSortMode,
   });
-
   return (
     <InboxProvider
       value={inboxContext}
