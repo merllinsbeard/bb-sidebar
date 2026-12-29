@@ -160,34 +160,7 @@ export function ThreadCard({
     hasPullRequest: pullRequest !== null,
   });
   const [isRenaming, setIsRenaming] = useState(false);
-  useLayoutEffect(() => {
-    return () => {
-      const focused = document.activeElement;
-      if (!(focused instanceof HTMLElement) || !rowRef.current?.contains(focused)) return;
-      const sidebar = rowRef.current.closest<HTMLElement>("[data-bb-sidebar-root]");
-      const childId = focused.getAttribute("data-child-thread-id");
-      const control = focused.getAttribute("data-thread-control");
-      // Moving a row between shelf trees unmounts its focused control.
-      queueMicrotask(() => {
-        if (!sidebar?.isConnected || document.activeElement !== document.body) return;
-        const replacement = [...sidebar.querySelectorAll<HTMLAnchorElement>("a[data-sidebar-thread-id]")].find(
-          (link) => link.dataset.sidebarThreadId === thread.id,
-        );
-        const row = replacement?.closest("li");
-        const child =
-          childId &&
-          [...(row?.querySelectorAll<HTMLElement>("[data-child-thread-id]") ?? [])].find(
-            (item) => item.dataset.childThreadId === childId,
-          );
-        const matchingControl =
-          control &&
-          [...(row?.querySelectorAll<HTMLElement>("[data-thread-control]") ?? [])].find(
-            (item) => item.dataset.threadControl === control,
-          );
-        (child || matchingControl || replacement)?.focus();
-      });
-    };
-  }, [thread.id]);
+  useLayoutEffect(() => () => restoreThreadFocus(rowRef.current, thread.id), [thread.id]);
   const compactAtRenameStart = useRef(false);
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
   const [isSettling, setIsSettling] = useState(false);
@@ -558,4 +531,30 @@ function ParkButton({ label, settling, onActivate }: { label: string; settling: 
       </span>
     </button>
   );
+}
+
+export function restoreThreadFocus(row: HTMLElement | null, threadId: string) {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement) || !row?.contains(focused)) return;
+  const sidebar = row.closest<HTMLElement>("[data-bb-sidebar-root]");
+  const childId = focused.getAttribute("data-child-thread-id");
+  const control = focused.getAttribute("data-thread-control");
+  queueMicrotask(() => {
+    if (!sidebar?.isConnected || document.activeElement !== document.body) return;
+    const replacement = [...sidebar.querySelectorAll<HTMLAnchorElement>("a[data-sidebar-thread-id]")].find(
+      (link) => link.dataset.sidebarThreadId === threadId,
+    );
+    const row = replacement?.closest("li");
+    const child =
+      childId &&
+      [...(row?.querySelectorAll<HTMLElement>("[data-child-thread-id]") ?? [])].find(
+        (item) => item.dataset.childThreadId === childId,
+      );
+    const matchingControl =
+      control &&
+      [...(row?.querySelectorAll<HTMLElement>("[data-thread-control]") ?? [])].find(
+        (item) => item.dataset.threadControl === control,
+      );
+    (child || matchingControl || replacement)?.focus();
+  });
 }

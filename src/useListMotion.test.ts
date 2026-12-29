@@ -96,6 +96,18 @@ function row() {
 }
 
 describe("inbox list motion", () => {
+  it("does not fade through blank space when controls replace a title link", async () => {
+    const parent = list(1);
+    const preview = parent.firstElementChild!;
+    preview.setAttribute("data-thread-row", "");
+    const unregister = createListAnimationController().register(parent);
+    await flush();
+    preview.replaceWith(row());
+    await flush();
+    expect(animate).not.toHaveBeenCalled();
+    unregister();
+  });
+
   it("does not register geometry observers on compact viewports or with reduced motion", () => {
     const desktop = createListAnimationController();
     const compact = createListAnimationController(false);

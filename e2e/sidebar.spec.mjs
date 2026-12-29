@@ -139,7 +139,7 @@ test("right-click menu matches the sidebar action list", async ({ page, context 
     "Park thread",
     "Settle",
     "Rename",
-    "Regenerate title",
+    "Allow automatic titles",
     "Mark read",
     "Copy",
     "Archive",
