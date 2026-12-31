@@ -1,6 +1,32 @@
-import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
+import {
+  createFakePluginHost,
+  makePluginAgentConfigurationContext,
+  makeThreadResponse,
+} from "@get-bb/plugin-sdk/testing";
 import { expect, it } from "vitest";
 import plugin from "./server";
+
+it.each([
+  { label: "hidden workflow root", pluginId: "workflows", parentThreadId: null, tools: [] },
+  { label: "hidden side chat", pluginId: "side-chat", parentThreadId: null, tools: [] },
+  { label: "visible root", pluginId: null, parentThreadId: null, tools: ["set_thread_title"] },
+  { label: "dictated root", pluginId: "phone-dictation", parentThreadId: null, tools: ["set_thread_title"] },
+  { label: "automated root", pluginId: "automations", parentThreadId: null, tools: ["set_thread_title"] },
+  { label: "child", pluginId: null, parentThreadId: "parent", tools: [] },
+])("selects title tools for a $label", async ({ pluginId, parentThreadId, tools }) => {
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
+  try {
+    await plugin(bb);
+    const context = makePluginAgentConfigurationContext({
+      thread: { parentThreadId },
+      origin: { pluginId, kind: pluginId === "side-chat" ? "fork" : null },
+    });
+    const config = await harness.behavior.resolveAgentConfiguration(context);
+    expect(config.tools.map((tool) => tool.name)).toEqual(tools);
+  } finally {
+    await harness.lifecycle.dispose();
+  }
+});
 
 it("keeps a user's name across agent updates and releases the title on explicit unlock", async () => {
   const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
