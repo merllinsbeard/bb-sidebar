@@ -51,7 +51,10 @@ export function registerTitleAgent(
       return JSON.stringify(await update(ctx.threadId, input));
     },
   });
-  bb.agents.configure(({ thread }) => ({ tools: thread.parentThreadId ? [] : [name], skills: [] }));
+  bb.agents.configure(({ thread, origin }) => {
+    const hiddenByOrigin = origin.pluginId === "workflows" || origin.pluginId === "side-chat";
+    return { tools: thread.parentThreadId || hiddenByOrigin ? [] : [name], skills: [] };
+  });
   return async (threadId: string, { recover, ...patch }: z.input<typeof fields> & { recover?: boolean }) => {
     if (recover) {
       if (patch.title || patch.description || patch.activity || patch.suggestion)
